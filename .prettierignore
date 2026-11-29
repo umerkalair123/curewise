@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+backups/
+data/*.csv
+data/pakistan_medicines_complete.json
+docs/ui-reference/
+.env
+firebase-service-account*.json
+package-lock.json

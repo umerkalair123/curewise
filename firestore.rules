@@ -1,0 +1,433 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return signedIn() && request.auth.uid == userId;
+    }
+
+    function isActiveUser() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == "active";
+    }
+
+    function hasRole(roles) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == "active"
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in roles;
+    }
+
+    function isAdmin() {
+      return hasRole(["admin"]);
+    }
+    function isPharmacy() {
+  return hasRole(["admin", "pharmacy"]);
+}
+
+    function isReviewer() {
+      return hasRole([
+        "admin", "moderator", "pharmacist", "healthcare_partner", "reviewer"
+      ]);
+    }
+
+    function validUserCreate() {
+      return request.resource.data.keys().hasOnly([
+          "fullName", "email", "city", "uid", "role", "status",
+          "createdAt", "updatedAt"
+        ])
+        && request.resource.data.keys().hasAll([
+          "fullName", "email", "city", "uid", "role", "status",
+          "createdAt", "updatedAt"
+        ])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.role == "user"
+        && request.resource.data.status == "active"
+        && request.resource.data.fullName is string
+        && request.resource.data.email is string
+        && request.resource.data.city is string;
+    }
+
+    function validSelfProfileUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          "fullName", "city", "updatedAt"
+        ])
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.status == resource.data.status
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.fullName is string
+        && request.resource.data.city is string;
+    }
+
+    function validAdminAccountUpdate(userId) {
+      return isAdmin()
+        && userId != request.auth.uid
+        && resource.data.role != "admin"
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          "status", "suspendedAt", "suspendedBy",
+          "removedAt", "removedBy", "updatedAt"
+        ])
+        && request.resource.data.status in [
+          "active", "suspended", "removed"
+        ]
+        && (
+          request.resource.data.status != "suspended"
+          || request.resource.data.suspendedBy == request.auth.uid
+        )
+        && (
+          request.resource.data.status != "removed"
+          || request.resource.data.removedBy == request.auth.uid
+        );
+    }
+
+    function validMarketplaceCommon() {
+      return request.resource.data.ownerId is string
+        && request.resource.data.itemName is string
+        && request.resource.data.itemName.size() > 0
+        && request.resource.data.normalizedItemName is string
+        && request.resource.data.normalizedItemName.size() > 0
+        && request.resource.data.location is string
+        && request.resource.data.location.size() > 0
+        && request.resource.data.normalizedLocation is string
+        && request.resource.data.note is string
+        && request.resource.data.note.size() <= 200
+        && request.resource.data.imageUrl is string
+        && request.resource.data.imagePath is string
+        && request.resource.data.status in [
+          "active", "reserved", "completed", "paused"
+        ]
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp;
+    }
+
+    function validMedicineOffer() {
+      return request.resource.data.postCategory == "medicine_offer"
+        && request.resource.data.quantity is number
+        && request.resource.data.quantity > 0
+        && request.resource.data.expiryDate is timestamp
+        && request.resource.data.expiryDate > request.time
+        && request.resource.data.neededByDate == null
+        && request.resource.data.condition in [
+          "sealed", "opened_partially_used"
+        ]
+        && request.resource.data.offerType in ["free", "exchange", "sell"]
+        && request.resource.data.equipmentCategory == ""
+        && request.resource.data.rentPrice == null
+        && request.resource.data.rentPeriod == ""
+        && (
+          (
+            request.resource.data.offerType == "sell"
+            && request.resource.data.price is number
+            && request.resource.data.price > 0
+          )
+          || (
+            request.resource.data.offerType != "sell"
+            && request.resource.data.price == null
+          )
+        );
+    }
+
+    function validMedicineRequest() {
+      return request.resource.data.postCategory == "medicine_request"
+        && request.resource.data.quantity is number
+        && request.resource.data.quantity > 0
+        && request.resource.data.expiryDate == null
+        && (
+          request.resource.data.neededByDate == null
+          || request.resource.data.neededByDate is timestamp
+        )
+        && request.resource.data.condition == ""
+        && request.resource.data.offerType == ""
+        && request.resource.data.equipmentCategory == ""
+        && request.resource.data.price == null
+        && request.resource.data.rentPrice == null
+        && request.resource.data.rentPeriod == "";
+    }
+
+    function validEquipment() {
+      return request.resource.data.postCategory == "equipment"
+        && (
+          request.resource.data.quantity == null
+          || (
+            request.resource.data.quantity is number
+            && request.resource.data.quantity > 0
+          )
+        )
+        && request.resource.data.expiryDate == null
+        && request.resource.data.neededByDate == null
+        && request.resource.data.equipmentCategory in [
+          "wheelchair", "walker", "crutches", "nebulizer", "hospital_bed",
+          "blood_pressure_monitor", "glucose_meter", "oxygen_equipment", "other"
+        ]
+        && request.resource.data.condition in [
+          "new", "like_new", "good", "fair", "used"
+        ]
+        && request.resource.data.offerType in [
+          "free", "exchange", "sell", "rent"
+        ]
+        && (
+          (
+            request.resource.data.offerType == "sell"
+            && request.resource.data.price is number
+            && request.resource.data.price > 0
+          )
+          || (
+            request.resource.data.offerType != "sell"
+            && request.resource.data.price == null
+          )
+        )
+        && (
+          (
+            request.resource.data.offerType == "rent"
+            && request.resource.data.rentPrice is number
+            && request.resource.data.rentPrice > 0
+            && request.resource.data.rentPeriod in [
+              "day", "week", "month", "custom"
+            ]
+          )
+          || (
+            request.resource.data.offerType != "rent"
+            && request.resource.data.rentPrice == null
+            && request.resource.data.rentPeriod == ""
+          )
+        );
+    }
+
+    function validMarketplaceDocument() {
+      return validMarketplaceCommon()
+        && (
+          validMedicineOffer()
+          || validMedicineRequest()
+          || validEquipment()
+        );
+    }
+
+    match /users/{userId} {
+      allow create: if isOwner(userId) && validUserCreate();
+      allow read: if signedIn();
+      allow update: if (
+          isOwner(userId)
+          && isActiveUser()
+          && validSelfProfileUpdate()
+        ) || validAdminAccountUpdate(userId);
+      allow delete: if false;
+    }
+
+    // Imports run through Firebase Admin SDK. Browser clients are read-only.
+    match /medicines/{medicineId} {
+      allow read: if resource.data.source in [
+          "medicine_dataset_csv",
+          "bangladesh_medicine_price_dataset",
+          "pakistan_medicines_complete_json"
+        ] || resource.data.isActive == true || isAdmin();
+      allow write: if false;
+    }
+    match /supplierCatalogue/{itemId} {
+  allow read: if isPharmacy();
+  allow write: if false;
+    }
+
+    match /medicinePrices/{priceId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /exchangeListings/{listingId} {
+      allow read: if isActiveUser()
+        && (
+          resource.data.status in ["active", "available", "reserved"]
+          || resource.data.ownerId == request.auth.uid
+          || isReviewer()
+        );
+      allow create: if isActiveUser()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.status == "active"
+        && validMarketplaceDocument();
+      allow update: if isActiveUser()
+        && resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && (
+          !resource.data.keys().hasAny(["postCategory"])
+          || request.resource.data.postCategory == resource.data.postCategory
+        )
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          "postCategory", "itemName", "normalizedItemName",
+          "equipmentCategory", "quantity", "expiryDate", "neededByDate",
+          "condition", "offerType", "price", "rentPrice", "rentPeriod",
+          "location", "normalizedLocation", "note", "imageUrl", "imagePath",
+          "status", "updatedAt"
+        ])
+        && validMarketplaceDocument();
+      allow delete: if isActiveUser()
+        && (resource.data.ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /notifications/{notificationId} {
+      allow create: if isActiveUser()
+        && request.resource.data.senderId == request.auth.uid
+        && request.resource.data.recipientId is string
+        && request.resource.data.type in [
+          "new_listing_chat", "new_message", "listing_reserved",
+          "listing_completed", "matching_medicine_offer"
+        ]
+        && request.resource.data.title is string
+        && request.resource.data.message is string
+        && request.resource.data.listingId is string
+        && request.resource.data.conversationId is string
+        && request.resource.data.navigationPath is string
+        && request.resource.data.read == false
+        && request.resource.data.createdAt is timestamp;
+      allow read: if isActiveUser()
+        && resource.data.recipientId == request.auth.uid;
+      allow update: if isActiveUser()
+        && resource.data.recipientId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          "read"
+        ])
+        && request.resource.data.read is bool;
+      allow delete: if false;
+    }
+
+    match /listingReports/{reportId} {
+      allow create: if isActiveUser()
+        && request.resource.data.reporterId == request.auth.uid
+        && request.resource.data.listingOwnerId != request.auth.uid
+        && request.resource.data.listingCollection == "exchangeListings"
+        && request.resource.data.status == "open"
+        && request.resource.data.reason in [
+          "expired_medicine", "suspicious_medicine", "suspicious_item",
+          "incorrect_information", "fraud_or_scam", "other"
+        ];
+      allow read: if isReviewer();
+      allow update: if isReviewer()
+        && request.resource.data.reporterId == resource.data.reporterId
+        && request.resource.data.listingId == resource.data.listingId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          "status", "updatedAt"
+        ]);
+      allow delete: if false;
+    }
+
+    // Previous marketplace collections remain intact but are no longer active.
+    match /marketplaceListings/{documentId} {
+      allow read, write: if false;
+    }
+    match /marketplaceRequests/{documentId} {
+      allow read, write: if false;
+    }
+    match /marketplaceRequestDocuments/{documentId} {
+      allow read, write: if false;
+    }
+    match /marketplaceListingReviews/{documentId} {
+      allow read, write: if false;
+    }
+    match /medicineRecipientConfirmations/{documentId} {
+      allow read, write: if false;
+    }
+    match /savedListings/{documentId} {
+      allow read, write: if false;
+    }
+    match /rentalRequests/{documentId} {
+      allow read, write: if false;
+    }
+    match /rentals/{documentId} {
+      allow read, write: if false;
+    }
+    match /marketplaceOffers/{documentId} {
+      allow read, write: if false;
+    }
+    match /exchangeRequests/{documentId} {
+      allow read, write: if false;
+    }
+    match /exchangeOffers/{documentId} {
+      allow read, write: if false;
+    }
+
+    // Pharmacy stock exchange: active pharmacies and administrators only.
+    match /pharmacyRequests/{requestId} {
+      allow read: if isPharmacy();
+      allow create: if isPharmacy()
+        && request.resource.data.keys().hasOnly([
+          "medicineName", "quantity", "unit", "notes", "postedBy",
+          "pharmacyName", "city", "status", "createdAt"
+        ])
+        && request.resource.data.postedBy == request.auth.uid
+        && request.resource.data.medicineName is string
+        && request.resource.data.medicineName.size() > 0
+        && request.resource.data.quantity is string
+        && request.resource.data.unit in ["strips", "boxes", "vials", "bottles", "units"]
+        && request.resource.data.notes is string
+        && request.resource.data.pharmacyName is string
+        && request.resource.data.city is string
+        && request.resource.data.status == "open"
+        && request.resource.data.createdAt == request.time;
+      allow update: if isPharmacy()
+        && resource.data.postedBy == request.auth.uid
+        && resource.data.status == "open"
+        && request.resource.data.status == "closed"
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status"]);
+      allow delete: if false;
+    }
+
+    match /pharmacyChats/{requestId}/messages/{messageId} {
+      allow read: if isPharmacy()
+        && exists(/databases/$(database)/documents/pharmacyRequests/$(requestId));
+      allow create: if isPharmacy()
+        && get(/databases/$(database)/documents/pharmacyRequests/$(requestId)).data.status == "open"
+        && request.resource.data.keys().hasOnly(["text", "senderName", "senderId", "createdAt"])
+        && request.resource.data.senderId == request.auth.uid
+        && request.resource.data.senderName is string
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 5000
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Pharmacy-to-pharmacy shared catalogue inventory
+    match /pharmacyInventories/{itemId} {
+      allow read: if isPharmacy();
+      allow create, update: if isPharmacy()
+        && (request.auth.uid == request.resource.data.pharmacyId || isAdmin());
+      allow delete: if isPharmacy()
+        && (request.auth.uid == resource.data.pharmacyId || isAdmin());
+    }
+
+    // Targeted Pharmacy-to-Pharmacy & Branch-to-Branch Shared Catalogues
+    match /sharedCatalogues/{catalogueId} {
+      allow read: if isPharmacy() && (
+        request.auth.uid == resource.data.senderId ||
+        request.auth.uid == resource.data.recipientId ||
+        isAdmin()
+      );
+      allow create: if isPharmacy() && (
+        request.auth.uid == request.resource.data.senderId ||
+        isAdmin()
+      );
+      allow update, delete: if isPharmacy() && (
+        request.auth.uid == resource.data.senderId ||
+        isAdmin()
+      );
+    }
+
+    // Direct 1-to-1 Branch-to-Branch Chat between Verified Pharmacies
+    match /pharmacyDirectChats/{convId}/messages/{messageId} {
+      allow read, create: if isPharmacy() && (
+        request.auth.uid in convId.split("_") || isAdmin()
+      );
+      allow update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,44 @@
+[
+  {
+    "IHRA NO.": "IHRA-00172",
+    "HCE name": "Institute of Rehabilitation & Drug Addiction (IRADA)",
+    "Reg status": "Registered",
+    "Type": "Rehabilitation Centre",
+    "Address": "Karim Plaza,First Floor Ghouri Town, Phase 5 , Islamabad"
+  },
+  {
+    "IHRA NO.": "IHRA-02195",
+    "HCE name": "pillfarm pharmacy and clinics",
+    "Reg status": "Registered",
+    "Type": "gp clinic",
+    "Address": "shop 13, 14, media shopping center, media town block b, isl"
+  },
+  {
+    "IHRA NO.": "IHRA-02297",
+    "HCE name": "S.S pharmacy & health care center-14669",
+    "Reg status": "Registered",
+    "Type": "gp clinic",
+    "Address": "jodon market dhoke abbasi tarnol isb"
+  },
+  {
+    "IHRA NO.": "IHRA-02597",
+    "HCE name": "A+ clinic lab and pharmacy",
+    "Reg status": "Registered",
+    "Type": "polyclinic",
+    "Address": "g-8/1 markaz, shop 29, executive complex, isl"
+  },
+  {
+    "IHRA NO.": "IHRA-02718",
+    "HCE name": "german homeo diagnostic clinic & pharmacy-14030",
+    "Reg status": "Registered",
+    "Type": "GP clinic",
+    "Address": "dhok paracha, mohallah usmania, kabab chowk, tarnol"
+  },
+  {
+    "IHRA NO.": "IHRA-02726",
+    "HCE name": "al syed clinic & medical store-14099",
+    "Reg status": "Registered",
+    "Type": "gp clinic",
+    "Address": "gulzzar madina road, h-13,isl"
+  }
+]

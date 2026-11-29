@@ -1,0 +1,23 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "marketplaceConversations": {
+      "$conversationId": {
+        ".read": "auth != null && root.child('suspendedUsers').child(auth.uid).val() !== true && data.child('participants').child(auth.uid).val() === true",
+        ".write": "auth != null && root.child('suspendedUsers').child(auth.uid).val() !== true && ((data.exists() && data.child('participants').child(auth.uid).val() === true && newData.child('participants').val() === data.child('participants').val()) || (!data.exists() && newData.child('participants').child(auth.uid).val() === true))",
+        "participants": {
+          ".validate": "newData.hasChildren()"
+        }
+      }
+    },
+    "userConversations": {
+      "$userId": {
+        ".read": "auth != null && root.child('suspendedUsers').child(auth.uid).val() !== true && auth.uid === $userId",
+        "$conversationId": {
+          ".write": "auth != null && root.child('suspendedUsers').child(auth.uid).val() !== true && (auth.uid === $userId || (root.child('marketplaceConversations').child($conversationId).child('participants').child(auth.uid).val() === true && root.child('marketplaceConversations').child($conversationId).child('participants').child($userId).val() === true))"
+        }
+      }
+    }
+  }
+}

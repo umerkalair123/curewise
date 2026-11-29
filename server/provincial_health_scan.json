@@ -1,0 +1,331 @@
+{
+  "portal_scan": {
+    "PHC (Punjab Healthcare Commission)": {
+      "url": "https://www.phc.org.pk",
+      "accessible": true,
+      "pharmacy_links": [],
+      "has_table": false,
+      "notes": "",
+      "status_code": 200,
+      "final_url": "https://www.phc.org.pk/",
+      "size": 28580,
+      "table_count": 0,
+      "form_count": 0
+    },
+    "Punjab Health (pshealthpunjab)": {
+      "url": "https://pshealthpunjab.gov.pk",
+      "accessible": true,
+      "pharmacy_links": [],
+      "has_table": false,
+      "notes": "",
+      "status_code": 200,
+      "final_url": "https://pshealthpunjab.gov.pk/",
+      "size": 57702,
+      "table_count": 0,
+      "form_count": 0
+    },
+    "Punjab PQCB": {
+      "url": "https://pqcb.gop.pk",
+      "accessible": false,
+      "pharmacy_links": [],
+      "has_table": false,
+      "notes": "Connection error: HTTPSConnectionPool(host='pqcb.gop.pk', port=443): Max retries exceeded with url"
+    },
+    "Punjab PSDA": {
+      "url": "https://psda.punjab.gov.pk",
+      "accessible": true,
+      "pharmacy_links": [
+        {
+          "text": "Online Registration Portal",
+          "href": "/registration"
+        },
+        {
+          "text": "Jul 24, 2026📢 PSDA ONLINE REGISTRATION  | SESSION…The Punjab",
+          "href": "/node/190"
+        },
+        {
+          "text": "Apr 07, 2026PSDA's Weekly Review Meeting:…The team focused o",
+          "href": "/node/141"
+        },
+        {
+          "text": "Mar 29, 2026Eid Celebration & Registration…We celebrated a s",
+          "href": "/node/136"
+        },
+        {
+          "text": "PSDA Reviews Registration Reforms to…The Additional Director",
+          "href": "/node/167"
+        },
+        {
+          "text": "Search Registered Institutes",
+          "href": "https://register-psda.punjab.gov.pk/Account/institutes/authorized"
+        },
+        {
+          "text": "Certificate Verification",
+          "href": "https://register-psda.punjab.gov.pk/Account/verify"
+        },
+        {
+          "text": "Registration",
+          "href": "https://register-psda.punjab.gov.pk/Account/Signup"
+        }
+      ],
+      "has_table": false,
+      "notes": "",
+      "status_code": 200,
+      "final_url": "https://psda.punjab.gov.pk/",
+      "size": 113415,
+      "table_count": 0,
+      "form_count": 1
+    },
+    "Punjab Health Dept (health.punjab)": {
+      "url": "https://health.punjab.gov.pk",
+      "accessible": true,
+      "pharmacy_links": [
+        {
+          "text": "Pharmacy Council »",
+          "href": "https://punjabpharmacycouncil.com/"
+        }
+      ],
+      "has_table": false,
+      "notes": "",
+      "status_code": 200,
+      "final_url": "https://health.punjab.gov.pk/",
+      "size": 95090,
+      "table_count": 0,
+      "form_count": 1
+    },
+    "Sindh Health Dept": {
+      "url": "https://health.sindh.gov.pk",
+      "accessible": true,
+      "pharmacy_links": [
+        {
+          "text": "Download",
+          "href": "/storage/notification/I5VEdscDe649XEjrFXElxD2aHNdSlcrECUhD0hvj.pdf"
+        },
+        {
+          "text": "View PDF",
+          "href": "https://health.sindh.gov.pk/flipbook/cHVibGljL25vdGlmaWNhdGlvbi9nclNFeGdBbTNSVXJzQTk0bDc0REUwY3VlcXU"
+        }
+      ],
+      "has_table": true,
+      "notes": "",
+      "status_code": 200,
+      "final_url": "https://health.sindh.gov.pk/",
+      "size": 422138,
+      "table_count": 2,
+      "form_count": 0
+    },
+    "Sindh Health (sindhhealth)": {
+      "url": "https://www.sindhhealth.gov.pk",
+      "accessible": false,
+      "pharmacy_links": [],
+      "has_table": false,
+      "notes": "Connection error: HTTPSConnectionPool(host='www.sindhhealth.gov.pk', port=443): Max retries exceed"
+    },
+    "DGHS Sindh": {
+      "url": "https://dghs.sindh.gov.pk",
+      "accessible": false,
+      "pharmacy_links": [],
+      "has_table": false,
+      "notes": "Connection error: HTTPSConnectionPool(host='dghs.sindh.gov.pk', port=443): Max retries exceeded wi"
+    },
+    "KPK Health Dept": {
+      "url": "https://health.kp.gov.pk",
+      "accessible": true,
+      "pharmacy_links": [],
+      "has_table": false,
+      "notes": "",
+      "status_code": 200,
+      "final_url": "https://health.kp.gov.pk/",
+      "size": 1748,
+      "table_count": 0,
+      "form_count": 0
+    },
+    "KPK PHSA": {
+      "url": "https://phsa.gov.pk",
+      "accessible": false,
+      "pharmacy_links": [],
+      "has_table": false,
+      "notes": "Connection error: HTTPSConnectionPool(host='phsa.gov.pk', port=443): Max retries exceeded with url"
+    },
+    "Balochistan Health": {
+      "url": "https://health.balochistan.gov.pk",
+      "accessible": false,
+      "pharmacy_links": [],
+      "has_table": false,
+      "notes": "Timeout"
+    },
+    "NHSRC": {
+      "url": "https://www.nhsrc.gov.pk",
+      "accessible": true,
+      "pharmacy_links": [],
+      "has_table": false,
+      "notes": "",
+      "status_code": 200,
+      "final_url": "https://www.nhsrc.gov.pk/",
+      "size": 112374,
+      "table_count": 0,
+      "form_count": 1
+    },
+    "Ministry of Health (nhsrc.pk)": {
+      "url": "https://www.nhsrc.pk",
+      "accessible": false,
+      "pharmacy_links": [],
+      "has_table": false,
+      "notes": "Connection error: HTTPSConnectionPool(host='www.nhsrc.pk', port=443): Max retries exceeded with ur"
+    },
+    "Islamabad Health Reg Authority": {
+      "url": "https://ihra.gov.pk",
+      "accessible": true,
+      "pharmacy_links": [
+        {
+          "text": "Registration and Licensing",
+          "href": "https://ihra.gov.pk/reg_and_lic/"
+        },
+        {
+          "text": "Registered HCEs",
+          "href": "https://ihra.gov.pk/registered-hces-list/"
+        },
+        {
+          "text": "De-registered HCEs",
+          "href": "#"
+        },
+        {
+          "text": "Registration and Licensing",
+          "href": "https://ihra.gov.pk/reg_and_lic/"
+        },
+        {
+          "text": "Registration and Licensing",
+          "href": "https://ihra.gov.pk/reg_and_lic/"
+        }
+      ],
+      "has_table": false,
+      "notes": "",
+      "status_code": 200,
+      "final_url": "https://ihra.gov.pk/",
+      "size": 116164,
+      "table_count": 0,
+      "form_count": 0
+    },
+    "DRAP eApp public": {
+      "url": "https://public.dra.gov.pk",
+      "accessible": true,
+      "pharmacy_links": [],
+      "has_table": false,
+      "notes": "",
+      "status_code": 200,
+      "final_url": "https://public.dra.gov.pk/",
+      "size": 1073,
+      "table_count": 0,
+      "form_count": 0
+    },
+    "DRAP Online Data Verification": {
+      "url": "https://www.dra.gov.pk/e-services/online-data-verification/",
+      "accessible": true,
+      "pharmacy_links": [
+        {
+          "text": "Licensing and Inspections",
+          "href": "/licensing-and-inspections/drug-manufacturing-license/"
+        },
+        {
+          "text": "Minutes of the Meetings",
+          "href": "/category/publications/meeting_minutes/registration_board/"
+        },
+        {
+          "text": "Verification of Import/export NOC(s)/Clearance certificate o",
+          "href": "https://ie.dra.gov.pk/Application_verify/search/"
+        },
+        {
+          "text": "Verification of Maximum Retail Price of registered drug prod",
+          "href": "https://public.dra.gov.pk/rd/alien/default.htm"
+        },
+        {
+          "text": "Verification of application for Import & Export of Medicines",
+          "href": "https://public.dra.gov.pk/ie/noc/find"
+        },
+        {
+          "text": "Status  of Applications of Registration for Pharmaceutical a",
+          "href": "/e-services/applications-for-pharmaceutical-drugs/"
+        },
+        {
+          "text": "FIFO List of Applications for Provisional Enlistment of Heal",
+          "href": "https://www.dra.gov.pk/e-services/online-data-verification/applications-of-enlistment-for-nutraceuti"
+        },
+        {
+          "text": "Lists of Provisionally Enlisted Manufacturers and Importers ",
+          "href": "https://www.dra.gov.pk/e-services/online-data-verification/provisionally-enlistments-of-health-otc-p"
+        },
+        {
+          "text": "Lists of Establishment Licenses of Medical Devices and their",
+          "href": "https://www.dra.gov.pk/medical-devices-establishments-and-products/"
+        },
+        {
+          "text": "Online verification of Maximum Retail Price of registered dr",
+          "href": "https://public.dra.gov.pk/cp/alien/"
+        },
+        {
+          "text": "Registered Drugs Index",
+          "href": "https://eapp.dra.gov.pk/WebProductIndex.php"
+        }
+      ],
+      "has_table": false,
+      "notes": "",
+      "status_code": 200,
+      "final_url": "https://www.dra.gov.pk/e-services/online-data-verification/",
+      "size": 77357,
+      "table_count": 0,
+      "form_count": 2
+    }
+  },
+  "followup_pages_with_data": [
+    {
+      "source": "Punjab Health Dept (health.punjab)",
+      "text": "Pharmacy Council »",
+      "url": "https://punjabpharmacycouncil.com/",
+      "tables": 11,
+      "rows": 11,
+      "sample_license_patterns": [
+        "35198418",
+        "9020108"
+      ]
+    },
+    {
+      "source": "Islamabad Health Reg Authority",
+      "text": "Registration and Licensing",
+      "url": "https://ihra.gov.pk/reg_and_lic/",
+      "tables": 1,
+      "rows": 49,
+      "sample_license_patterns": [
+        "00030"
+      ]
+    },
+    {
+      "source": "Islamabad Health Reg Authority",
+      "text": "Registered HCEs",
+      "url": "https://ihra.gov.pk/registered-hces-list/",
+      "tables": 1,
+      "rows": 1963,
+      "sample_license_patterns": [
+        "IHRA-00064",
+        "02079",
+        "IHRA-00740",
+        "IHRA-0091391",
+        "IHRA-022017",
+        "IHRA-02369",
+        "IHRA-02511",
+        "IHRA-025361",
+        "13144",
+        "13928"
+      ]
+    },
+    {
+      "source": "DRAP Online Data Verification",
+      "text": "Licensing and Inspections",
+      "url": "https://www.dra.gov.pk/licensing-and-inspections/drug-manufacturing-license/",
+      "tables": 1,
+      "rows": 6,
+      "sample_license_patterns": [
+        "03727"
+      ]
+    }
+  ]
+}

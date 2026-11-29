@@ -1,0 +1,90 @@
+[
+  {
+    "id": "paracetamol",
+    "name": "Paracetamol",
+    "aliases": [
+      "paracetamol",
+      "panadol"
+    ],
+    "source_url": "https://www.nhs.uk/medicines/paracetamol-for-adults/",
+    "reviewed_on": "2026-11-12",
+    "facts": {
+      "type": "Paracetamol is a pain-relieving medicine. This reference describes adult products.",
+      "uses": "General uses include relief of pain and reduction of a high temperature.",
+      "side_effects": "Side effects are uncommon. Rare serious effects include allergic reactions and liver problems; the official leaflet contains the fuller list."
+    }
+  },
+  {
+    "id": "ibuprofen",
+    "name": "Ibuprofen",
+    "aliases": [
+      "ibuprofen",
+      "brufen",
+      "nurofen"
+    ],
+    "source_url": "https://www.nhs.uk/medicines/ibuprofen-for-adults/",
+    "reviewed_on": "2026-11-12",
+    "facts": {
+      "type": "Ibuprofen belongs to the non-steroidal anti-inflammatory drug (NSAID) group. This reference describes adult products.",
+      "uses": "General uses include relief of pain and inflammation and reduction of a high temperature.",
+      "side_effects": "Listed common side effects include indigestion, nausea, vomiting, dizziness, rash, and changes in bowel habits. This is not a complete list."
+    }
+  },
+  {
+    "id": "amoxicillin",
+    "name": "Amoxicillin",
+    "aliases": [
+      "amoxicillin"
+    ],
+    "source_url": "https://www.nhs.uk/medicines/amoxicillin/about-amoxicillin/",
+    "reviewed_on": "2026-11-12",
+    "facts": {
+      "type": "Amoxicillin is a penicillin antibiotic available on prescription.",
+      "uses": "General uses involve certain bacterial infections. This does not establish which infection a person has or whether an antibiotic is appropriate.",
+      "side_effects": "Common side effects include nausea and diarrhoea. Thrush can also occur; the official leaflet contains further information."
+    }
+  },
+  {
+    "id": "cetirizine",
+    "name": "Cetirizine",
+    "aliases": [
+      "cetirizine"
+    ],
+    "source_url": "https://www.nhs.uk/medicines/cetirizine/about-cetirizine/",
+    "reviewed_on": "2026-11-12",
+    "facts": {
+      "type": "Cetirizine is an antihistamine medicine.",
+      "uses": "General uses involve allergy symptoms, including hay fever and hives.",
+      "side_effects": "Listed side effects include sleepiness, headache, dry mouth, nausea, dizziness, and diarrhoea. This is not a complete list."
+    }
+  },
+  {
+    "id": "omeprazole",
+    "name": "Omeprazole",
+    "aliases": [
+      "omeprazole",
+      "losec"
+    ],
+    "source_url": "https://www.nhs.uk/medicines/omeprazole/",
+    "reviewed_on": "2026-11-12",
+    "facts": {
+      "type": "Omeprazole is a proton pump inhibitor (PPI) that reduces stomach acid.",
+      "uses": "General uses include acid reflux, heartburn, and stomach ulcers.",
+      "side_effects": "Listed common side effects include headache, stomach discomfort, nausea, vomiting, constipation, and diarrhoea. This is not a complete list."
+    }
+  },
+  {
+    "id": "metformin",
+    "name": "Metformin",
+    "aliases": [
+      "metformin"
+    ],
+    "source_url": "https://www.nhs.uk/medicines/metformin/",
+    "reviewed_on": "2026-11-12",
+    "facts": {
+      "type": "Metformin is a prescription medicine that lowers blood glucose.",
+      "uses": "One general use is management of type 2 diabetes. An individual diagnosis or treatment plan cannot be inferred from this information.",
+      "side_effects": "Listed common side effects include nausea, vomiting, diarrhoea, abdominal discomfort, reduced appetite, and taste changes. Vitamin B12 deficiency is also listed."
+    }
+  }
+]

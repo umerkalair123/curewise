@@ -1,0 +1,24 @@
+{
+  "date": "2026-11-12",
+  "model": "MED07-original",
+  "weight_sha256": "0d8be0f9c5cdb3022027a408613aa7e278d05cb0a460262efb9988269b22c4b6",
+  "backend_tests_passed": 12,
+  "frontend_tests_passed": 5,
+  "production_build": "passed",
+  "real_model_single_crop": "Paracetamol",
+  "live_http_pipeline": {
+    "image_type": "generated printed-text example, no patient data",
+    "gemini_second_pass": true,
+    "raw_med07_predictions": [
+      "Erythromycin ethylsuccinate",
+      "Paracetamol"
+    ],
+    "name_bbox_coverage": [
+      1.0,
+      1.0
+    ],
+    "seconds": 20.4,
+    "device": "cpu"
+  },
+  "independent_handwriting_accuracy_evaluated": false
+}

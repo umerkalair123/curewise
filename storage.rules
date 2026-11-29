@@ -1,0 +1,53 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isActiveUser() {
+      return signedIn()
+        && firestore.exists(
+          /databases/(default)/documents/users/$(request.auth.uid)
+        )
+        && firestore.get(
+          /databases/(default)/documents/users/$(request.auth.uid)
+        ).data.status == "active";
+    }
+
+    function isAdmin() {
+      return isActiveUser()
+        && firestore.exists(
+          /databases/(default)/documents/users/$(request.auth.uid)
+        )
+        && firestore.get(
+          /databases/(default)/documents/users/$(request.auth.uid)
+        ).data.role == "admin";
+    }
+
+    function validImage() {
+      return request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches("image/(jpeg|png|webp)");
+    }
+
+    match /marketplace/{userId}/{listingId}/{fileName} {
+      allow write: if isActiveUser()
+        && (request.auth.uid == userId || isAdmin())
+        && (request.resource == null || validImage());
+      allow read: if isActiveUser();
+    }
+
+    // Existing medicine listing images remain accessible and owner-manageable.
+    match /exchange-listings/{userId}/{listingId}/{fileName} {
+      allow write: if isActiveUser()
+        && (request.auth.uid == userId || isAdmin())
+        && (request.resource == null || validImage());
+      allow read: if isActiveUser();
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
