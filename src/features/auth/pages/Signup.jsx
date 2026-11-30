@@ -60,7 +60,7 @@ export default function Signup() {
     setIsLoading(true);
     try {
       await signup(form);
-      navigate("/dashboard", { replace: true });
+      navigate("/verify-email", { replace: true });
     } catch (caughtError) {
       setError(
         getPublicAuthError(

@@ -172,6 +172,13 @@ export async function updateUserProfile(user, { fullName, city }) {
     };
 }
 
+export async function resendVerificationEmail() {
+    requireFirebase();
+    if (auth.currentUser) {
+        await sendEmailVerification(auth.currentUser);
+    }
+}
+
 export async function resetUserPassword(email) {
     requireFirebase();
     await sendPasswordResetEmail(auth, email);

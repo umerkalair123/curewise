@@ -64,6 +64,13 @@ export default function Login() {
 
     try {
       const user = await login(form.email, form.password);
+
+      // If email not verified, send them to verification page
+      if (!user.emailVerified) {
+        navigate("/verify-email", { replace: true });
+        return;
+      }
+
       const profile = await refreshUserProfile(user);
       const defaultDestination =
         profile?.role === "admin"

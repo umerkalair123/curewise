@@ -12,6 +12,7 @@ import ForgotPassword from "@/features/auth/pages/ForgotPassword.jsx";
 import { useAuth } from "@/features/auth/context/AuthContext.jsx";
 import Login from "@/features/auth/pages/Login.jsx";
 import Signup from "@/features/auth/pages/Signup.jsx";
+import VerifyEmail from "@/features/auth/pages/VerifyEmail.jsx";
 import Home from "@/features/home/pages/Home.jsx";
 import MedicineDetails from "@/features/medicines/pages/MedicineDetails.jsx";
 import MedicineSearch from "@/features/medicines/pages/MedicineSearch.jsx";
@@ -61,6 +62,7 @@ export default function AppRoutes() {
             <Route path="/login" element={<Login />} />
             <Route path="/signup" element={<Signup />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/verify-email" element={<VerifyEmail />} />
             <Route path="/access-denied" element={<AccessDenied />} />
 
             <Route element={<ProtectedRoute />}>

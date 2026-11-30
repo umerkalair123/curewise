@@ -32,6 +32,7 @@ vi.mock("@/features/auth/services/authService.js", () => ({
   getUserProfile: vi.fn(async () => null),
   loginUser: vi.fn(),
   logoutUser: vi.fn(),
+  resendVerificationEmail: vi.fn(),
   resetUserPassword: vi.fn(),
   signupUser: vi.fn(),
   watchAuthState: vi.fn((callback) => {

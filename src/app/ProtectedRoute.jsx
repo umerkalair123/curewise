@@ -18,6 +18,10 @@ export default function ProtectedRoute({ allowedRoles = [] }) {
     return <Navigate replace state={{ from: location }} to="/login" />;
   }
 
+  if (!currentUser.emailVerified) {
+    return <Navigate replace to="/verify-email" />;
+  }
+
   if (["removed", "suspended"].includes(userProfile?.status)) {
     return (
       <Navigate

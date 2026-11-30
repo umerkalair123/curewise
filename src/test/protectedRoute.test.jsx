@@ -28,6 +28,7 @@ function renderGuard(allowedRoles = []) {
         </Route>
         <Route path="/login" element={<LoginDestination />} />
         <Route path="/access-denied" element={<p>Access denied</p>} />
+        <Route path="/verify-email" element={<p>Verify email</p>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -48,9 +49,18 @@ describe("ProtectedRoute", () => {
     expect(screen.getByText("Login destination: /private")).toBeInTheDocument();
   });
 
+  it("redirects an unverified user to verify-email", () => {
+    Object.assign(authState, {
+      currentUser: { uid: "user-1", emailVerified: false },
+      role: "user",
+    });
+    renderGuard();
+    expect(screen.getByText("Verify email")).toBeInTheDocument();
+  });
+
   it("blocks a signed-in user without an allowed role", () => {
     Object.assign(authState, {
-      currentUser: { uid: "user-1" },
+      currentUser: { uid: "user-1", emailVerified: true },
       role: "user",
     });
     renderGuard(["admin"]);
@@ -59,7 +69,7 @@ describe("ProtectedRoute", () => {
 
   it("renders protected content for an allowed role", () => {
     Object.assign(authState, {
-      currentUser: { uid: "admin-1" },
+      currentUser: { uid: "admin-1", emailVerified: true },
       role: "admin",
     });
     renderGuard(["admin"]);
@@ -68,7 +78,7 @@ describe("ProtectedRoute", () => {
 
   it("blocks a suspended signed-in user", () => {
     Object.assign(authState, {
-      currentUser: { uid: "user-1" },
+      currentUser: { uid: "user-1", emailVerified: true },
       role: "user",
       userProfile: { status: "suspended" },
     });
@@ -78,7 +88,7 @@ describe("ProtectedRoute", () => {
 
   it("blocks a removed signed-in user", () => {
     Object.assign(authState, {
-      currentUser: { uid: "user-1" },
+      currentUser: { uid: "user-1", emailVerified: true },
       role: "user",
       userProfile: { status: "removed" },
     });

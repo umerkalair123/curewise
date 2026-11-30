@@ -9,6 +9,7 @@ import {
 import {
   loginUser,
   logoutUser,
+  resendVerificationEmail,
   resetUserPassword,
   signupUser,
   watchAuthState,
@@ -113,6 +114,7 @@ export function AuthProvider({ children }) {
       signup: signupUser,
       login: loginUser,
       logout: logoutUser,
+      resendVerificationEmail,
       resetPassword: resetUserPassword,
       refreshUserProfile,
       saveUserProfile,
