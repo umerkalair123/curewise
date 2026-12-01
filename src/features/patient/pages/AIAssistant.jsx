@@ -203,7 +203,7 @@ export default function AIAssistant() {
             retain the safety context of the conversation.
           </SafetyNotice>
           <p className="px-2 text-xs leading-5 text-muted">
-            Allowed questions are sent to Gemini to check intent and select
+            Questions are analyzed against verified clinical records to check intent and select
             source facts. Only predefined source-linked facts are displayed.
             Avoid sharing personal medical details.
           </p>

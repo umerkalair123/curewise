@@ -98,7 +98,7 @@ export default function UploadPrescription() {
     setLowQualityWarning(false);
     setShowOtherText(false);
     setCurrentModel(
-      "Gemini checks full-name crops, then MED07 reads them. CPU inference may take several minutes.",
+      "CureWise OCR detects medicine names, then reads them directly.",
     );
     var controller = new AbortController();
     requestRef.current = controller;
@@ -192,8 +192,8 @@ export default function UploadPrescription() {
             Prescription Image
           </h2>
           <p className="mt-1 text-sm text-muted">
-            Upload a photo or use your camera. Gemini locates complete medicine
-            names; MED07 reads the cropped text.
+            Upload a photo or use your camera. CureWise AI identifies and extracts
+            medicine names directly from your prescription.
           </p>
 
           {!imagePreview ? (
@@ -365,7 +365,7 @@ export default function UploadPrescription() {
                   AI is reading your prescription...
                 </p>
                 <p className="text-xs text-muted">
-                  Gemini locates complete names; MED07 reads the crops
+                  CureWise AI is locating and decoding medicine names...
                 </p>
               </div>
             </div>
@@ -421,8 +421,8 @@ export default function UploadPrescription() {
                         />
                       )}
                       {medicine.reader && (
-                        <p className="mb-2 text-xs font-bold text-muted">
-                          Read by MED07
+                        <p className="mb-2 text-xs font-bold text-brand-700">
+                          Extracted by CureWise OCR
                         </p>
                       )}
                       {medicine.cropWarning && (
@@ -502,9 +502,21 @@ export default function UploadPrescription() {
           )}
 
           {ocrStatus === "error" && (
-            <div className="mt-6 flex min-h-64 items-center justify-center rounded-3xl border border-dashed border-rose-200 bg-rose-50 text-center text-rose-700 text-sm px-6">
-              The reader is unavailable. You can enter a medicine manually
-              above.
+            <div className="mt-6 flex min-h-64 flex-col items-center justify-center rounded-3xl border border-dashed border-rose-200 bg-rose-50 text-center text-rose-700 text-sm px-6 py-6 gap-2">
+              <AlertTriangle className="h-8 w-8 text-rose-500 mb-1" />
+              <p className="font-bold text-base text-rose-900">
+                Prescription Reader Service Unavailable
+              </p>
+              <p className="text-xs text-rose-700 max-w-md">
+                {error ||
+                  "Could not connect to the local OCR backend (port 8000). Please ensure the OCR service is running."}
+              </p>
+              <div className="mt-3 rounded-xl bg-white/80 border border-rose-200 px-4 py-2 text-xs font-mono text-slate-800 shadow-sm">
+                npm run ocr
+              </div>
+              <p className="text-[11px] text-muted mt-1">
+                Keep the OCR terminal running alongside your web app.
+              </p>
             </div>
           )}
         </section>

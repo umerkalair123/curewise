@@ -93,12 +93,10 @@ export default function MedicineCropReader({
       <h3 className="font-bold text-ink">Crop medicine names, then read</h3>
       <p className="mt-1 text-sm text-muted">
         Find text regions, select the medicine names, then read only those
-        crops. Local detection finds text only. Gemini can suggest medicine-name
-        crops.
+        crops. CureWise AI can suggest medicine-name crops.
       </p>
       <p className="mt-2 text-xs text-muted">
-        Gemini sends this image to Google and checks box completeness twice.
-        MED07 reads the resulting crops.
+        CureWise AI checks box completeness and reads the resulting crops using the trained medicine model.
       </p>
       <Button
         className="mt-3"
@@ -106,7 +104,7 @@ export default function MedicineCropReader({
         isLoading={busy === "detect-medicines"}
         onClick={() => request("detect-medicines")}
       >
-        Gemini: find medicine crops
+        Auto-detect medicine crops
       </Button>
       <Button
         className="mt-3"

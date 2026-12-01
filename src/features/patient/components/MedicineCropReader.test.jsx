@@ -52,7 +52,7 @@ it("preselects Gemini boxes and uses the trained-model crop endpoint for reading
   const file = new File(["image"], "demo.jpg", { type: "image/jpeg" });
   render(<MedicineCropReader file={file} onResults={onResults} />);
   fireEvent.click(
-    screen.getByRole("button", { name: "Gemini: find medicine crops" }),
+    screen.getByRole("button", { name: "Auto-detect medicine crops" }),
   );
   const box = await screen.findByRole("button", { name: "Select crop 1" });
   expect(box).toHaveAttribute("aria-pressed", "true");
