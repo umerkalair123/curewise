@@ -45,15 +45,28 @@ function ConfirmActionModal({
   actionLabel,
   danger,
   isLoading,
+  note,
+  onNoteChange,
 }) {
   if (!isOpen) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="app-card w-full max-w-md p-6">
+      <div
+        className="app-card w-full max-w-md p-6"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="partner-verify-dialog-title"
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && !isLoading) onClose();
+        }}
+      >
         <div className="flex items-start justify-between gap-4">
-          <h2 className="text-lg font-extrabold text-ink">{title}</h2>
+          <h2 id="partner-verify-dialog-title" className="text-lg font-extrabold text-ink">
+            {title}
+          </h2>
           <button
-            className="text-muted hover:text-ink"
+            className="rounded-full p-1 text-muted hover:text-ink"
+            aria-label="Close confirmation dialog"
             onClick={onClose}
             type="button"
           >
@@ -61,6 +74,19 @@ function ConfirmActionModal({
           </button>
         </div>
         <p className="mt-3 text-sm leading-6 text-slate-700">{description}</p>
+        <label className="mt-4 grid gap-1.5 text-xs font-bold text-slate-700">
+          Manual review note (optional)
+          <input
+            className="app-input py-2 text-xs"
+            placeholder={
+              danger
+                ? "Reason for rejection / revocation..."
+                : "e.g. DRAP / DSL license verified manually"
+            }
+            value={note}
+            onChange={(e) => onNoteChange(e.target.value)}
+          />
+        </label>
         <div className="mt-6 flex justify-end gap-3">
           <Button disabled={isLoading} onClick={onClose} variant="secondary">
             Cancel
@@ -87,6 +113,7 @@ export default function PharmacyVerification() {
   const [status, setStatus] = useState("loading");
   const [error, setError] = useState("");
   const [pendingAction, setPendingAction] = useState(null);
+  const [reviewNote, setReviewNote] = useState("");
   const [actionLoading, setActionLoading] = useState(false);
 
   useEffect(() => {
@@ -150,27 +177,40 @@ export default function PharmacyVerification() {
     const displayName = getPartnerDisplayName(pharmacy);
     try {
       if (type === "verify") {
-        await verifyPharmacy(pharmacy.id);
+        await verifyPharmacy(pharmacy.id, reviewNote);
         setPartners((prev) =>
           prev.map((p) =>
             p.id === pharmacy.id
-              ? { ...p, verified: true, verificationRejected: false, status: "active" }
+              ? {
+                  ...p,
+                  verified: true,
+                  verificationRejected: false,
+                  status: "active",
+                  verificationNote: reviewNote.trim(),
+                }
               : p,
           ),
         );
         showToast(displayName + " has been verified.", "success");
       } else {
-        await rejectPharmacy(pharmacy.id);
+        await rejectPharmacy(pharmacy.id, reviewNote);
         setPartners((prev) =>
           prev.map((p) =>
             p.id === pharmacy.id
-              ? { ...p, verified: false, verificationRejected: true, status: "suspended" }
+              ? {
+                  ...p,
+                  verified: false,
+                  verificationRejected: true,
+                  status: "suspended",
+                  verificationNote: reviewNote.trim(),
+                }
               : p,
           ),
         );
         showToast(displayName + " has been rejected.", "success");
       }
       setPendingAction(null);
+      setReviewNote("");
     } catch (err) {
       if (import.meta.env.DEV) console.error(err);
       showToast("Action could not be completed. Please try again.", "error");
@@ -226,7 +266,14 @@ export default function PharmacyVerification() {
     {
       key: "status",
       label: "Verification",
-      render: (p) => <StatusBadge status={getVerificationStatus(p)} />,
+      render: (p) => (
+        <div className="space-y-1">
+          <StatusBadge status={getVerificationStatus(p)} />
+          {p.verificationNote && (
+            <p className="max-w-[220px] text-xs text-muted">{p.verificationNote}</p>
+          )}
+        </div>
+      ),
     },
     {
       key: "actions",
@@ -358,10 +405,15 @@ export default function PharmacyVerification() {
         }
         isLoading={actionLoading}
         isOpen={Boolean(pendingAction)}
+        note={reviewNote}
         onClose={() => {
-          if (!actionLoading) setPendingAction(null);
+          if (!actionLoading) {
+            setPendingAction(null);
+            setReviewNote("");
+          }
         }}
         onConfirm={confirmAction}
+        onNoteChange={setReviewNote}
         title={
           isVerifying
             ? "Verify " + partnerName + "?"

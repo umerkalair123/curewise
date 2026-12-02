@@ -4,6 +4,7 @@ import { searchSyntheticPakistanMedicines } from "@/features/medicines/data/paki
 import Button from "@/shared/components/ui/Button.jsx";
 import { brandKey, formulasMatch } from "../domain/formulaMatching.js";
 import { PAKISTAN_SYNTHETIC_MEDICINES } from "@/features/medicines/data/pakistanSyntheticMedicines.js";
+import { getSupplierCatalogue } from "../data/islamabadDistributorsData.js";
 
 const PRESETS = [
   "Ventolin Evohaler 100mcg",
@@ -50,6 +51,11 @@ export default function CriticalShortageFinder({
       : [];
     return { matched: hit, formula: resolved, equivalents: list };
   }, [initialFormula, queryText]);
+
+  const supplierByMedId = useMemo(
+    () => new Map(getSupplierCatalogue().map((entry) => [entry.id, entry])),
+    [],
+  );
 
   const searchedBrand = brandKey(queryText);
   const requestFor = (medicineName, genericFormula, notes) =>
@@ -152,12 +158,16 @@ export default function CriticalShortageFinder({
           <div className="mt-4 grid gap-3 md:grid-cols-2">
             {equivalents.map((med) => {
               const isSearched = brandKey(med.name) === searchedBrand;
+              const supplierEntry = supplierByMedId.get(med.id);
+              const inStockOffers = (supplierEntry?.offers || []).filter(
+                (o) => o.inStock,
+              );
               return (
                 <div
                   key={med.id}
                   className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
                 >
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-center gap-2 text-sm font-extrabold text-ink">
                       {med.name}
                       {isSearched ? (
@@ -172,6 +182,23 @@ export default function CriticalShortageFinder({
                     <p className="mt-1 text-xs text-muted">
                       {med.manufacturerName} • {med.dosageForm} • MRP PKR{" "}
                       {med.price}
+                    </p>
+                    <p className="mt-1.5 text-xs font-semibold">
+                      {inStockOffers.length ? (
+                        <span className="text-emerald-800">
+                          In stock at:{" "}
+                          {inStockOffers
+                            .map(
+                              (o) =>
+                                `${o.distributorName} (PKR ${o.wholesalePrice})`,
+                            )
+                            .join(" · ")}
+                        </span>
+                      ) : (
+                        <span className="text-rose-700">
+                          Currently out of stock at Islamabad distributors
+                        </span>
+                      )}
                     </p>
                   </div>
                   <Button
