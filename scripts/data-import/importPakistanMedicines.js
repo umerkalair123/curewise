@@ -5,8 +5,8 @@ import { pathToFileURL } from "node:url";
 import {
   getPakistanMedicineDocumentId,
   PAKISTAN_DATASET_SOURCE,
-} from "../src/features/medicines/domain/medicineNormalization.js";
-import { transformPakistanMedicineRecord } from "../src/features/medicines/domain/medicineTransformers.js";
+} from "../../src/features/medicines/domain/medicineNormalization.js";
+import { transformPakistanMedicineRecord } from "../../src/features/medicines/domain/medicineTransformers.js";
 import {
   commitBatch,
   getBoolean,

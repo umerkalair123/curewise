@@ -8,18 +8,19 @@ import ProcurementRequests from "@/features/admin/pages/ProcurementRequests.jsx"
 import Reports from "@/features/admin/pages/Reports.jsx";
 import SystemSettings from "@/features/admin/pages/SystemSettings.jsx";
 import UserManagement from "@/features/admin/pages/UserManagement.jsx";
-import ForgotPassword from "@/features/auth/pages/ForgotPassword.jsx";
 import { useAuth } from "@/features/auth/context/AuthContext.jsx";
+import ForgotPassword from "@/features/auth/pages/ForgotPassword.jsx";
 import Login from "@/features/auth/pages/Login.jsx";
 import Signup from "@/features/auth/pages/Signup.jsx";
 import VerifyEmail from "@/features/auth/pages/VerifyEmail.jsx";
+import DistributorRequestsPage from "@/features/exchange/pages/DistributorRequestsPage.jsx";
+import PharmacyExchangePage from "@/features/exchange/pages/PharmacyExchangePage.jsx";
+import SupplierCataloguePage from "@/features/exchange/pages/SupplierCataloguePage.jsx";
 import Home from "@/features/home/pages/Home.jsx";
 import MedicineDetails from "@/features/medicines/pages/MedicineDetails.jsx";
 import MedicineSearch from "@/features/medicines/pages/MedicineSearch.jsx";
 import AIAssistant from "@/features/patient/pages/AIAssistant.jsx";
 import Dashboard from "@/features/patient/pages/Dashboard.jsx";
-import PharmacyExchangePage from "@/features/exchange/pages/PharmacyExchangePage.jsx";
-import SupplierCataloguePage from "@/features/exchange/pages/SupplierCataloguePage.jsx";
 import Notifications from "@/features/patient/pages/Notifications.jsx";
 import Profile from "@/features/patient/pages/Profile.jsx";
 import UploadPrescription from "@/features/patient/pages/UploadPrescription.jsx";
@@ -27,20 +28,36 @@ import DashboardLayout from "@/shared/components/layout/DashboardLayout.jsx";
 import PublicLayout from "@/shared/components/layout/PublicLayout.jsx";
 import {
     adminNavigation,
-    patientNavigation,
+    getWorkspaceNavigation,
 } from "@/shared/constants/appConstants.js";
 import ProtectedRoute from "./ProtectedRoute.jsx";
 
-const patientLayout = (
-    <DashboardLayout
-        ariaLabel="User navigation"
-        footer="CureWise user workspace"
-        homePath="/dashboard"
-        menuTitle="User menu"
-        navigation={patientNavigation}
-        sectionTitle="Main"
-    />
-);
+function UserWorkspaceLayout() {
+    const { role } = useAuth();
+    const isDistributor = role === "distributor";
+    return (
+        <DashboardLayout
+            ariaLabel="Workspace navigation"
+            footer={
+                isDistributor
+                    ? "CureWise Distributor (DSL) workspace"
+                    : role === "pharmacy"
+                      ? "CureWise Pharmacy workspace"
+                      : "CureWise user workspace"
+            }
+            homePath={isDistributor ? "/distributor-requests" : "/dashboard"}
+            menuTitle="Workspace menu"
+            navigation={getWorkspaceNavigation(role)}
+            sectionTitle={
+                isDistributor
+                    ? "Distributor"
+                    : role === "pharmacy"
+                      ? "Pharmacy"
+                      : "Main"
+            }
+        />
+    );
+}
 
 const adminLayout = (
     <DashboardLayout
@@ -66,13 +83,14 @@ export default function AppRoutes() {
             <Route path="/access-denied" element={<AccessDenied />} />
 
             <Route element={<ProtectedRoute />}>
-                <Route element={patientLayout}>
+                <Route element={<UserWorkspaceLayout />}>
                     <Route path="/dashboard" element={<Dashboard />} />
                     <Route path="/search-medicine" element={<MedicineSearch />} />
                     <Route path="/medicine/:id" element={<MedicineDetails />} />
                     <Route path="/upload-prescription" element={<UploadPrescription />} />
                     <Route path="/ai-assistant" element={<AIAssistant />} />
                     <Route path="/exchange" element={<PharmacyExchangePage />} />
+                    <Route path="/distributor-requests" element={<DistributorRequestsPage />} />
                     <Route path="/catalogue" element={<SupplierCataloguePage />} />
                     <Route path="/notifications" element={<Notifications />} />
                     <Route path="/profile" element={<Profile />} />

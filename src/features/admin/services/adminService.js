@@ -64,31 +64,35 @@ export async function removeAdminUser(userId) {
     return { userId, removed: true, mode: "access" };
 }
 
-// ── Pharmacy verification ─────────────────────────────────────────────────────
+// ── Partner (Pharmacy & Distributor) verification ─────────────────────────────
 
 export async function getPendingPharmacies() {
     requireFirestore();
-    const q = query(
-        collection(db, USERS_COLLECTION),
-        where("role", "==", "pharmacy"),
-        where("verified", "==", false),
-        orderBy("createdAt", "desc"),
-    );
-    const snapshot = await getDocs(q);
-    return snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const all = await getAllPharmacies();
+    return all.filter((u) => !u.verified && !u.verificationRejected);
 }
 
 export async function getAllPharmacies() {
     requireFirestore();
-    const q = query(
-        collection(db, USERS_COLLECTION),
-        where("role", "==", "pharmacy"),
-        orderBy("createdAt", "desc"),
-    );
-    const snapshot = await getDocs(q);
+    const snapshot = await getDocs(collection(db, USERS_COLLECTION));
     return snapshot.docs
         .map((d) => ({ id: d.id, ...d.data() }))
-        .filter((u) => u.status !== "removed");
+        .filter(
+            (u) =>
+                ["pharmacy", "distributor"].includes(u.role) &&
+                u.status !== "removed",
+        )
+        .sort((first, second) => {
+            const firstDate =
+                first.createdAt && first.createdAt.toMillis
+                    ? first.createdAt.toMillis()
+                    : 0;
+            const secondDate =
+                second.createdAt && second.createdAt.toMillis
+                    ? second.createdAt.toMillis()
+                    : 0;
+            return secondDate - firstDate;
+        });
 }
 
 export async function verifyPharmacy(userId) {

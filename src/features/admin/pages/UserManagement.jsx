@@ -142,6 +142,7 @@ export default function UserManagement() {
     }
     const suspended = user.status === "suspended";
     const isPharmacy = user.role === "pharmacy";
+    const isDistributor = user.role === "distributor";
     return (
       <div className="flex flex-wrap gap-2">
         <Button
@@ -156,6 +157,17 @@ export default function UserManagement() {
           variant="secondary"
         >
           {isPharmacy ? "Remove Pharmacy" : "Make Pharmacy"}
+        </Button>
+        <Button
+          onClick={() =>
+            setPendingAction({
+              type: isDistributor ? "demote_distributor" : "promote_distributor",
+              user,
+            })
+          }
+          variant="secondary"
+        >
+          {isDistributor ? "Remove Distributor" : "Make Distributor"}
         </Button>
         <Button
           icon={Trash2}
@@ -178,21 +190,34 @@ export default function UserManagement() {
     if (!pendingAction || actionLoading) return;
     setActionLoading(true);
     try {
-            const promoting = pendingAction.type === "promote";
+      const promoting = pendingAction.type === "promote";
       const demoting = pendingAction.type === "demote";
+      const promotingDist = pendingAction.type === "promote_distributor";
+      const demotingDist = pendingAction.type === "demote_distributor";
       if (removing) {
         await removeAdminUser(pendingAction.user.id);
         setUsers((current) => current.filter((user) => user.id !== pendingAction.user.id));
         showToast("User access removed from CureWise.", "success");
-      } else if (promoting || demoting) {
-        const nextRole = promoting ? "pharmacy" : "user";
+      } else if (promoting || demoting || promotingDist || demotingDist) {
+        const nextRole = promoting
+          ? "pharmacy"
+          : promotingDist
+            ? "distributor"
+            : "user";
         await setAdminUserRole(pendingAction.user.id, nextRole);
         setUsers((current) =>
           current.map((user) =>
             user.id === pendingAction.user.id ? { ...user, role: nextRole } : user,
           ),
         );
-        showToast(promoting ? "User promoted to pharmacy account." : "Pharmacy role removed.", "success");
+        showToast(
+          promoting
+            ? "User promoted to pharmacy account."
+            : promotingDist
+              ? "User promoted to distributor account."
+              : "Partner role removed.",
+          "success",
+        );
       } else {
         const nextStatus = suspending ? "suspended" : "active";
         await setAdminUserStatus(pendingAction.user.id, nextStatus);
@@ -264,20 +289,43 @@ export default function UserManagement() {
       </div>
 
       <ConfirmActionModal
-        actionLabel={removing ? "Remove access" : suspending ? "Suspend user" : "Reactivate user"}
+        actionLabel={
+          removing
+            ? "Remove access"
+            : suspending
+              ? "Suspend user"
+              : pendingAction?.type === "promote"
+                ? "Make Pharmacy"
+                : pendingAction?.type === "promote_distributor"
+                  ? "Make Distributor"
+                  : pendingAction?.type === "demote" ||
+                      pendingAction?.type === "demote_distributor"
+                    ? "Remove role"
+                    : "Reactivate user"
+        }
         danger={removing || suspending}
         description={
           removing
             ? `${actionUserName} will be blocked from protected CureWise services.`
             : suspending
               ? `${actionUserName} will be signed out and blocked from signing in until reactivated.`
-              : `${actionUserName} will be allowed to sign in and use CureWise again.`
+              : pendingAction?.type === "promote_distributor"
+                ? `${actionUserName} will be given the Distributor role.`
+                : pendingAction?.type === "promote"
+                  ? `${actionUserName} will be given the Pharmacy role.`
+                  : `${actionUserName} will be updated.`
         }
         isLoading={actionLoading}
         isOpen={Boolean(pendingAction)}
         onClose={() => { if (!actionLoading) setPendingAction(null); }}
         onConfirm={confirmAction}
-        title={removing ? `Remove ${actionUserName}'s access?` : suspending ? `Suspend ${actionUserName}?` : `Reactivate ${actionUserName}?`}
+        title={
+          removing
+            ? `Remove ${actionUserName}'s access?`
+            : suspending
+              ? `Suspend ${actionUserName}?`
+              : `Update ${actionUserName}?`
+        }
       />
     </>
   );

@@ -77,7 +77,9 @@ export default function Login() {
           ? "/admin/dashboard"
           : reviewerRoles.includes(profile?.role)
             ? "/admin/exchanges"
-            : "/dashboard";
+            : profile?.role === "distributor"
+              ? "/distributor-requests"
+              : "/dashboard";
       const requestedDestination = getRequestedDestination(
         location.state?.from,
       );

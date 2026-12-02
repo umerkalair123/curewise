@@ -1,8 +1,8 @@
 import "dotenv/config";
 import fs from "node:fs";
 import { pathToFileURL } from "node:url";
-import { getBangladeshMedicineDocumentId } from "../src/features/medicines/domain/medicineNormalization.js";
-import { transformBangladeshMedicineRow } from "../src/features/medicines/domain/medicineTransformers.js";
+import { getBangladeshMedicineDocumentId } from "../../src/features/medicines/domain/medicineNormalization.js";
+import { transformBangladeshMedicineRow } from "../../src/features/medicines/domain/medicineTransformers.js";
 import {
   getBoolean,
   getNumber,

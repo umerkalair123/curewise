@@ -12,7 +12,7 @@ import {
 import type {
   PakistanMedicine,
   PakistanMedicineDataset,
-} from "../src/types/pakistanMedicine.js";
+} from "../../src/types/pakistanMedicine.js";
 import {
   PAKISTAN_MEDICINE_SOURCE,
   preparePakistanMedicineDocument,
@@ -21,11 +21,11 @@ import {
 import {
   compareMedicineQuality,
   createMedicineDisplayKey,
-} from "../src/utils/medicineIdentity.js";
+} from "../../src/utils/medicineIdentity.js";
 
 const projectRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
-  "..",
+  "../..",
 );
 const collectionName = "medicines";
 const maximumBatchSize = 400;

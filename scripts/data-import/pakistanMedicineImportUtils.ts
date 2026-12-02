@@ -1,8 +1,8 @@
-import type { PakistanMedicine } from "../src/types/pakistanMedicine.js";
+import type { PakistanMedicine } from "../../src/types/pakistanMedicine.js";
 import {
   createMedicineCompositionKey,
   createMedicineDisplayKey,
-} from "../src/utils/medicineIdentity.js";
+} from "../../src/utils/medicineIdentity.js";
 
 export const PAKISTAN_MEDICINE_SOURCE = "pakistan_medicines_complete_json";
 

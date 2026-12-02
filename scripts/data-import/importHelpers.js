@@ -11,7 +11,7 @@ import {
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-export const projectRoot = path.resolve(__dirname, "..");
+export const projectRoot = path.resolve(__dirname, "../..");
 export const maxBatchSize = Math.min(
   getNumber(process.env.FIRESTORE_BATCH_SIZE, 100),
   400,

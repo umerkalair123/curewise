@@ -4,8 +4,8 @@ import { pathToFileURL } from "node:url";
 import {
   getMedicineDocumentId,
   normalizeMedicineName,
-} from "../src/features/medicines/domain/medicineNormalization.js";
-import { transformMedicineRow } from "../src/features/medicines/domain/medicineTransformers.js";
+} from "../../src/features/medicines/domain/medicineNormalization.js";
+import { transformMedicineRow } from "../../src/features/medicines/domain/medicineTransformers.js";
 import {
   getBoolean,
   getNumber,

@@ -7,8 +7,14 @@ import { resendVerificationEmail } from "@/features/auth/services/authService.js
 import { getPublicAuthError } from "@/features/auth/services/authService.js";
 import AuthShell from "./AuthShell.jsx";
 
+function getDestinationForRole(role) {
+  if (role === "admin") return "/admin/dashboard";
+  if (role === "distributor") return "/distributor-requests";
+  return "/dashboard";
+}
+
 export default function VerifyEmail() {
-  const { currentUser, logout, loading } = useAuth();
+  const { currentUser, role, refreshUserProfile, logout, loading } = useAuth();
   const navigate = useNavigate();
   const [resendMessage, setResendMessage] = useState("");
   const [error, setError] = useState("");
@@ -20,9 +26,9 @@ export default function VerifyEmail() {
     return <Navigate replace to="/login" />;
   }
 
-  // If already verified, go to dashboard
+  // If already verified, go to role workspace
   if (!loading && currentUser?.emailVerified) {
-    return <Navigate replace to="/dashboard" />;
+    return <Navigate replace to={getDestinationForRole(role)} />;
   }
 
   const handleResend = async () => {
@@ -50,7 +56,11 @@ export default function VerifyEmail() {
     try {
       await currentUser.reload();
       if (currentUser.emailVerified) {
-        navigate("/dashboard", { replace: true });
+        const refreshed = refreshUserProfile
+          ? await refreshUserProfile(currentUser)
+          : null;
+        const nextRole = refreshed?.role || role;
+        navigate(getDestinationForRole(nextRole), { replace: true });
       } else {
         setError(
           "Email not verified yet. Please click the link in your inbox first.",

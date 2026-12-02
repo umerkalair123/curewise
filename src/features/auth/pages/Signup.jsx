@@ -1,4 +1,4 @@
-import { Building2, Lock, Mail, MapPin, User } from "lucide-react";
+import { Building2, FileCheck2, Lock, Mail, MapPin, Truck, User } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Button from "@/shared/components/ui/Button.jsx";
@@ -10,7 +10,7 @@ import { validatePassword } from "@/shared/utils/validation.js";
 import AuthShell from "./AuthShell.jsx";
 
 export default function Signup() {
-  const { signup } = useAuth();
+  const { signup, refreshUserProfile } = useAuth();
   const [form, setForm] = useState({
     fullName: "",
     email: "",
@@ -20,6 +20,8 @@ export default function Signup() {
     role: "user",
     pharmacyName: "",
     licenseNumber: "",
+    distributorName: "",
+    dslLicenseNumber: "",
     termsAccepted: false,
   });
   const [error, setError] = useState("");
@@ -31,6 +33,7 @@ export default function Signup() {
   };
 
   const isPharmacy = form.role === "pharmacy";
+  const isDistributor = form.role === "distributor";
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -43,6 +46,16 @@ export default function Signup() {
 
     if (isPharmacy && !form.licenseNumber.trim()) {
       setError("Please enter your DRAP license number.");
+      return;
+    }
+
+    if (isDistributor && !form.distributorName.trim()) {
+      setError("Please enter your distributor or company name.");
+      return;
+    }
+
+    if (isDistributor && !form.dslLicenseNumber.trim()) {
+      setError("Please enter your DSL (Drug Sale License) number.");
       return;
     }
 
@@ -59,7 +72,10 @@ export default function Signup() {
 
     setIsLoading(true);
     try {
-      await signup(form);
+      const createdUser = await signup(form);
+      if (refreshUserProfile) {
+        await refreshUserProfile(createdUser);
+      }
       navigate("/verify-email", { replace: true });
     } catch (caughtError) {
       setError(
@@ -95,32 +111,53 @@ export default function Signup() {
       </div>
 
       {/* Account type selector */}
-      <div className="mt-7 grid grid-cols-2 gap-3">
+      <div className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <button
           type="button"
           onClick={() => updateField("role", "user")}
-          className={`rounded-2xl border-2 p-4 text-left transition ${
-            !isPharmacy
+          className={`rounded-2xl border-2 p-3.5 text-left transition ${
+            form.role === "user"
               ? "border-brand-600 bg-brand-50"
               : "border-slate-200 bg-white"
           }`}
         >
           <User className="h-5 w-5 text-brand-700" />
-          <p className="mt-2 font-extrabold text-ink">General User</p>
-          <p className="mt-1 text-xs text-muted">Search medicines, get awareness</p>
+          <p className="mt-2 text-sm font-extrabold text-ink">General User</p>
+          <p className="mt-1 text-xs text-muted">
+            Search medicines, get awareness
+          </p>
         </button>
+
         <button
           type="button"
           onClick={() => updateField("role", "pharmacy")}
-          className={`rounded-2xl border-2 p-4 text-left transition ${
+          className={`rounded-2xl border-2 p-3.5 text-left transition ${
             isPharmacy
               ? "border-brand-600 bg-brand-50"
               : "border-slate-200 bg-white"
           }`}
         >
           <Building2 className="h-5 w-5 text-brand-700" />
-          <p className="mt-2 font-extrabold text-ink">Pharmacy</p>
-          <p className="mt-1 text-xs text-muted">Exchange stock, request medicines</p>
+          <p className="mt-2 text-sm font-extrabold text-ink">Pharmacy</p>
+          <p className="mt-1 text-xs text-muted">
+            Branch stock & post requests
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => updateField("role", "distributor")}
+          className={`rounded-2xl border-2 p-3.5 text-left transition ${
+            isDistributor
+              ? "border-brand-600 bg-brand-50"
+              : "border-slate-200 bg-white"
+          }`}
+        >
+          <Truck className="h-5 w-5 text-brand-700" />
+          <p className="mt-2 text-sm font-extrabold text-ink">Distributor</p>
+          <p className="mt-1 text-xs text-muted">
+            View requests & send offers
+          </p>
         </button>
       </div>
 
@@ -178,22 +215,60 @@ export default function Signup() {
                 className="flex-1"
                 id="pharmacy-name"
                 label="Pharmacy name"
-                onChange={(event) => updateField("pharmacyName", event.target.value)}
+                onChange={(event) =>
+                  updateField("pharmacyName", event.target.value)
+                }
                 placeholder="e.g. Al-Shifa Pharmacy"
                 required
                 value={form.pharmacyName}
               />
             </div>
             <div className="flex items-end gap-3">
-              <Building2 className="mb-3 h-5 w-5 text-muted" />
+              <FileCheck2 className="mb-3 h-5 w-5 text-muted" />
               <FormInput
                 className="flex-1"
                 id="license-number"
                 label="DRAP license number"
-                onChange={(event) => updateField("licenseNumber", event.target.value)}
+                onChange={(event) =>
+                  updateField("licenseNumber", event.target.value)
+                }
                 placeholder="e.g. DRAP-2024-12345"
                 required
                 value={form.licenseNumber}
+              />
+            </div>
+          </>
+        )}
+
+        {/* Distributor-only fields */}
+        {isDistributor && (
+          <>
+            <div className="flex items-end gap-3">
+              <Truck className="mb-3 h-5 w-5 text-muted" />
+              <FormInput
+                className="flex-1"
+                id="distributor-name"
+                label="Distributor / Company name"
+                onChange={(event) =>
+                  updateField("distributorName", event.target.value)
+                }
+                placeholder="e.g. Premier Pharma Distributors"
+                required
+                value={form.distributorName}
+              />
+            </div>
+            <div className="flex items-end gap-3">
+              <FileCheck2 className="mb-3 h-5 w-5 text-muted" />
+              <FormInput
+                className="flex-1"
+                id="dsl-license-number"
+                label="DSL license number (Drug Sale License)"
+                onChange={(event) =>
+                  updateField("dslLicenseNumber", event.target.value)
+                }
+                placeholder="e.g. DSL-LHR-07-48219"
+                required
+                value={form.dslLicenseNumber}
               />
             </div>
           </>
@@ -216,7 +291,9 @@ export default function Signup() {
           <FormInput
             id="confirm-password"
             label="Confirm password"
-            onChange={(event) => updateField("confirmPassword", event.target.value)}
+            onChange={(event) =>
+              updateField("confirmPassword", event.target.value)
+            }
             placeholder="Repeat password"
             required
             type="password"
@@ -228,7 +305,9 @@ export default function Signup() {
           <input
             checked={form.termsAccepted}
             className="mt-1 h-5 w-5 rounded border-slate-300 text-brand-600"
-            onChange={(event) => updateField("termsAccepted", event.target.checked)}
+            onChange={(event) =>
+              updateField("termsAccepted", event.target.checked)
+            }
             required
             type="checkbox"
           />

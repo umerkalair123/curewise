@@ -116,7 +116,8 @@ export default function ProcurementRequests() {
       label: "Price / Unit",
       render: (r) => (
         <span className="font-bold text-ink">
-          Rs. {r.pricePerUnit} / {r.unit}
+          {r.pricePerUnit != null ? `Rs. ${r.pricePerUnit}` : "—"}
+          {r.unit ? ` / ${r.unit}` : ""}
         </span>
       ),
     },

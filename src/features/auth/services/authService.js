@@ -1,5 +1,6 @@
 import {
     createUserWithEmailAndPassword,
+    deleteUser,
     onAuthStateChanged,
     sendEmailVerification,
     sendPasswordResetEmail,
@@ -34,6 +35,7 @@ const authErrorMessages = {
     "auth/too-many-requests": "Too many attempts. Please wait and try again.",
     "auth/user-disabled": "This account is disabled.",
     "auth/weak-password": "Choose a stronger password with at least 8 characters.",
+    "permission-denied": "Account profile could not be saved because the database security rules need to be updated.",
 };
 
 export function getPublicAuthError(error, fallback) {
@@ -76,6 +78,8 @@ export async function signupUser({
     role,
     pharmacyName,
     licenseNumber,
+    distributorName,
+    dslLicenseNumber,
     termsAccepted,
 }) {
     requireFirebase();
@@ -84,34 +88,94 @@ export async function signupUser({
         throw new Error("Please accept the CureWise safety and privacy terms.");
     }
 
-    const credentials = await createUserWithEmailAndPassword(
-        auth,
-        email,
-        password,
-    );
+    const normalizedRole =
+        role === "pharmacy"
+            ? "pharmacy"
+            : role === "distributor"
+              ? "distributor"
+              : "user";
+    const isPartnerRole =
+        normalizedRole === "pharmacy" || normalizedRole === "distributor";
 
-    await updateProfile(credentials.user, { displayName: fullName });
+    function buildProfile(uid) {
+        const profile = {
+            uid,
+            fullName,
+            email,
+            city,
+            role: normalizedRole,
+            status: isPartnerRole ? "pending" : "active",
+            ...(isPartnerRole ? { verified: false } : {}),
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+        };
 
-    const profile = {
-        uid: credentials.user.uid,
-        fullName,
-        email,
-        city,
-        role: role === "pharmacy" ? "pharmacy" : "user",
-        status: role === "pharmacy" ? "pending" : "active",
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-    };
+        if (normalizedRole === "pharmacy") {
+            profile.pharmacyName = pharmacyName.trim();
+            profile.drapLicenseNumber = licenseNumber.trim();
+        }
 
-    if (role === "pharmacy") {
-        profile.pharmacyName = pharmacyName;
-        profile.drapLicenseNumber = licenseNumber;
+        if (normalizedRole === "distributor") {
+            profile.distributorName = distributorName.trim();
+            profile.dslLicenseNumber = dslLicenseNumber.trim();
+        }
+
+        return profile;
     }
 
-    await setDoc(doc(db, "users", credentials.user.uid), profile);
-    await sendEmailVerification(credentials.user);
+    let user = null;
+    let freshlyCreated = false;
 
-    return credentials.user;
+    try {
+        const credentials = await createUserWithEmailAndPassword(
+            auth,
+            email,
+            password,
+        );
+        user = credentials.user;
+        freshlyCreated = true;
+    } catch (createError) {
+        if (createError && createError.code === "auth/email-already-in-use") {
+            try {
+                const existingCreds = await signInWithEmailAndPassword(
+                    auth,
+                    email,
+                    password,
+                );
+                const existingDoc = await getDoc(
+                    doc(db, "users", existingCreds.user.uid),
+                );
+                if (existingDoc.exists()) {
+                    await signOut(auth).catch(() => {});
+                    throw createError;
+                }
+                user = existingCreds.user;
+            } catch {
+                throw createError;
+            }
+        } else {
+            throw createError;
+        }
+    }
+
+    await updateProfile(user, { displayName: fullName });
+
+    try {
+        await setDoc(doc(db, "users", user.uid), buildProfile(user.uid));
+    } catch (writeError) {
+        if (freshlyCreated) {
+            await deleteUser(user).catch(() => {});
+        } else {
+            await signOut(auth).catch(() => {});
+        }
+        throw writeError;
+    }
+
+    if (!user.emailVerified) {
+        await sendEmailVerification(user);
+    }
+
+    return user;
 }
 
 export async function loginUser(email, password) {

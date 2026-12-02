@@ -4,7 +4,7 @@ import {
   preparePakistanMedicineDocument,
   removeUndefinedValues,
   validatePakistanMedicine,
-} from "../../scripts/pakistanMedicineImportUtils.ts";
+} from "../../scripts/data-import/pakistanMedicineImportUtils.ts";
 
 const medicine = {
   id: "PKM-0001",

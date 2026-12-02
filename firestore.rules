@@ -27,8 +27,12 @@ service cloud.firestore {
       return hasRole(["admin"]);
     }
     function isPharmacy() {
-  return hasRole(["admin", "pharmacy"]);
-}
+      return hasRole(["admin", "pharmacy"]);
+    }
+
+    function isDistributor() {
+      return hasRole(["admin", "distributor"]);
+    }
 
     function isReviewer() {
       return hasRole([
@@ -37,20 +41,46 @@ service cloud.firestore {
     }
 
     function validUserCreate() {
-      return request.resource.data.keys().hasOnly([
-          "fullName", "email", "city", "uid", "role", "status",
-          "createdAt", "updatedAt"
-        ])
-        && request.resource.data.keys().hasAll([
+      return request.resource.data.keys().hasAll([
           "fullName", "email", "city", "uid", "role", "status",
           "createdAt", "updatedAt"
         ])
         && request.resource.data.uid == request.auth.uid
-        && request.resource.data.role == "user"
-        && request.resource.data.status == "active"
         && request.resource.data.fullName is string
         && request.resource.data.email is string
-        && request.resource.data.city is string;
+        && request.resource.data.city is string
+        && (
+          (
+            request.resource.data.role == "user"
+            && request.resource.data.status == "active"
+            && request.resource.data.keys().hasOnly([
+              "fullName", "email", "city", "uid", "role", "status",
+              "createdAt", "updatedAt"
+            ])
+          )
+          || (
+            request.resource.data.role == "pharmacy"
+            && request.resource.data.status == "pending"
+            && request.resource.data.pharmacyName is string
+            && request.resource.data.drapLicenseNumber is string
+            && request.resource.data.keys().hasOnly([
+              "fullName", "email", "city", "uid", "role", "status",
+              "verified", "pharmacyName", "drapLicenseNumber",
+              "createdAt", "updatedAt"
+            ])
+          )
+          || (
+            request.resource.data.role == "distributor"
+            && request.resource.data.status == "pending"
+            && request.resource.data.distributorName is string
+            && request.resource.data.dslLicenseNumber is string
+            && request.resource.data.keys().hasOnly([
+              "fullName", "email", "city", "uid", "role", "status",
+              "verified", "distributorName", "dslLicenseNumber",
+              "createdAt", "updatedAt"
+            ])
+          )
+        );
     }
 
     function validSelfProfileUpdate() {
@@ -71,20 +101,14 @@ service cloud.firestore {
         && userId != request.auth.uid
         && resource.data.role != "admin"
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          "status", "suspendedAt", "suspendedBy",
+          "status", "role", "verified", "verifiedAt", "verifiedBy",
+          "verificationRejected", "rejectedAt", "rejectedBy",
+          "suspendedAt", "suspendedBy",
           "removedAt", "removedBy", "updatedAt"
         ])
         && request.resource.data.status in [
-          "active", "suspended", "removed"
-        ]
-        && (
-          request.resource.data.status != "suspended"
-          || request.resource.data.suspendedBy == request.auth.uid
-        )
-        && (
-          request.resource.data.status != "removed"
-          || request.resource.data.removedBy == request.auth.uid
-        );
+          "active", "pending", "suspended", "removed"
+        ];
     }
 
     function validMarketplaceCommon() {
@@ -218,6 +242,10 @@ service cloud.firestore {
           && validSelfProfileUpdate()
         ) || validAdminAccountUpdate(userId);
       allow delete: if false;
+
+      match /branches/{branchId} {
+        allow read, write: if isOwner(userId) || isAdmin();
+      }
     }
 
     // Imports run through Firebase Admin SDK. Browser clients are read-only.
@@ -230,8 +258,17 @@ service cloud.firestore {
       allow write: if false;
     }
     match /supplierCatalogue/{itemId} {
-  allow read: if isPharmacy();
-  allow write: if false;
+      allow read: if isPharmacy() || isDistributor();
+      allow write: if false;
+    }
+
+    match /procurementRequests/{requestId} {
+      allow read: if isAdmin()
+        || (isPharmacy() && resource.data.requestedBy == request.auth.uid);
+      allow create: if isPharmacy()
+        && request.resource.data.requestedBy == request.auth.uid;
+      allow update: if isAdmin();
+      allow delete: if false;
     }
 
     match /medicinePrices/{priceId} {
@@ -276,7 +313,9 @@ service cloud.firestore {
         && request.resource.data.recipientId is string
         && request.resource.data.type in [
           "new_listing_chat", "new_message", "listing_reserved",
-          "listing_completed", "matching_medicine_offer"
+          "listing_completed", "matching_medicine_offer",
+          "pharmacy_request_posted", "distributor_offer_received",
+          "offer_accepted", "offer_declined"
         ]
         && request.resource.data.title is string
         && request.resource.data.message is string
@@ -351,17 +390,23 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // Pharmacy stock exchange: active pharmacies and administrators only.
+    // Pharmacy -> Distributor medicine requests:
+    // Pharmacies create requests (with genericFormula) and read ONLY their own requests.
+    // Verified Distributors (DSL) and Admins read all open requests, submit formula-matched offers, and chat.
     match /pharmacyRequests/{requestId} {
-      allow read: if isPharmacy();
+      allow read: if isDistributor()
+        || (isPharmacy() && resource.data.postedBy == request.auth.uid);
       allow create: if isPharmacy()
         && request.resource.data.keys().hasOnly([
-          "medicineName", "quantity", "unit", "notes", "postedBy",
+          "medicineName", "genericFormula", "normalizedFormula",
+          "quantity", "unit", "notes", "postedBy",
           "pharmacyName", "city", "status", "createdAt"
         ])
         && request.resource.data.postedBy == request.auth.uid
         && request.resource.data.medicineName is string
         && request.resource.data.medicineName.size() > 0
+        && request.resource.data.genericFormula is string
+        && request.resource.data.genericFormula.size() > 0
         && request.resource.data.quantity is string
         && request.resource.data.unit in ["strips", "boxes", "vials", "bottles", "units"]
         && request.resource.data.notes is string
@@ -375,20 +420,51 @@ service cloud.firestore {
         && request.resource.data.status == "closed"
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status"]);
       allow delete: if false;
+
+      match /offers/{offerId} {
+        allow read: if isDistributor()
+          || (
+            isPharmacy()
+            && get(/databases/$(database)/documents/pharmacyRequests/$(requestId)).data.postedBy == request.auth.uid
+          );
+        allow create: if isDistributor()
+          && get(/databases/$(database)/documents/pharmacyRequests/$(requestId)).data.status == "open"
+          && request.resource.data.distributorId == request.auth.uid
+          && request.resource.data.offeredMedicineName is string
+          && request.resource.data.offeredMedicineName.size() > 0
+          && request.resource.data.genericFormula is string
+          && request.resource.data.genericFormula.size() > 0
+          && request.resource.data.status == "pending";
+        allow update: if isPharmacy()
+          && get(/databases/$(database)/documents/pharmacyRequests/$(requestId)).data.postedBy == request.auth.uid
+          && request.resource.data.status in ["accepted", "declined"]
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "updatedAt"]);
+        allow delete: if false;
+      }
     }
 
     match /pharmacyChats/{requestId}/messages/{messageId} {
-      allow read: if isPharmacy()
+      allow read: if (
+          isDistributor()
+          || (
+            isPharmacy()
+            && get(/databases/$(database)/documents/pharmacyRequests/$(requestId)).data.postedBy == request.auth.uid
+          )
+        )
         && exists(/databases/$(database)/documents/pharmacyRequests/$(requestId));
-      allow create: if isPharmacy()
+      allow create: if (
+          isDistributor()
+          || (
+            isPharmacy()
+            && get(/databases/$(database)/documents/pharmacyRequests/$(requestId)).data.postedBy == request.auth.uid
+          )
+        )
         && get(/databases/$(database)/documents/pharmacyRequests/$(requestId)).data.status == "open"
-        && request.resource.data.keys().hasOnly(["text", "senderName", "senderId", "createdAt"])
         && request.resource.data.senderId == request.auth.uid
         && request.resource.data.senderName is string
         && request.resource.data.text is string
         && request.resource.data.text.size() > 0
-        && request.resource.data.text.size() <= 5000
-        && request.resource.data.createdAt == request.time;
+        && request.resource.data.text.size() <= 5000;
       allow update, delete: if false;
     }
 

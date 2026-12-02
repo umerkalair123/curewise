@@ -14,11 +14,11 @@ import {
   normalizeMedicineText,
   isSameMedicine,
   type MedicineLike,
-} from "../src/utils/medicineIdentity.js";
+} from "../../src/utils/medicineIdentity.js";
 
 const projectRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
-  "..",
+  "../..",
 );
 const collectionName = "medicines";
 const maximumBatchSize = 400;

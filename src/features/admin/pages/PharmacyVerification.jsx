@@ -1,4 +1,4 @@
-import { CheckCircle, Search, ShieldCheck, Store, X } from "lucide-react";
+import { CheckCircle, Search, ShieldCheck, Store, Truck, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import Button from "@/shared/components/ui/Button.jsx";
 import DataTable from "@/shared/components/ui/DataTable.jsx";
@@ -23,6 +23,17 @@ function formatDate(value) {
     month: "short",
     day: "numeric",
   });
+}
+
+function getPartnerDisplayName(p) {
+  return p.distributorName || p.pharmacyName || p.fullName || "—";
+}
+
+function getPartnerLicense(p) {
+  if (p.role === "distributor") {
+    return p.dslLicenseNumber ? `DSL: ${p.dslLicenseNumber}` : "—";
+  }
+  return p.drapLicenseNumber ? `DRAP: ${p.drapLicenseNumber}` : "—";
 }
 
 function ConfirmActionModal({
@@ -69,8 +80,9 @@ function ConfirmActionModal({
 
 export default function PharmacyVerification() {
   const { showToast } = useToast();
-  const [pharmacies, setPharmacies] = useState([]);
+  const [partners, setPartners] = useState([]);
   const [search, setSearch] = useState("");
+  const [filterRole, setFilterRole] = useState("all");
   const [filterStatus, setFilterStatus] = useState("all");
   const [status, setStatus] = useState("loading");
   const [error, setError] = useState("");
@@ -83,36 +95,47 @@ export default function PharmacyVerification() {
     getAllPharmacies()
       .then((result) => {
         if (!ignore) {
-          setPharmacies(result);
+          setPartners(result);
           setStatus("success");
         }
       })
       .catch((err) => {
         if (!ignore) {
           if (import.meta.env.DEV) console.error(err);
-          setError("Could not load pharmacy accounts. Please try again.");
+          setError("Could not load pharmacy & distributor accounts. Please try again.");
           setStatus("error");
         }
       });
-    return () => { ignore = true; };
+    return () => {
+      ignore = true;
+    };
   }, []);
 
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return pharmacies.filter((p) => {
+    return partners.filter((p) => {
       const matchSearch =
         !q ||
-        [p.fullName, p.email, p.pharmacyName, p.drapLicenseNumber, p.city]
+        [
+          p.fullName,
+          p.email,
+          p.pharmacyName,
+          p.distributorName,
+          p.drapLicenseNumber,
+          p.dslLicenseNumber,
+          p.city,
+        ]
           .filter(Boolean)
           .some((v) => v.toLowerCase().includes(q));
+      const matchRole = filterRole === "all" || p.role === filterRole;
       const matchFilter =
         filterStatus === "all" ||
         (filterStatus === "pending" && !p.verified && !p.verificationRejected) ||
         (filterStatus === "verified" && p.verified) ||
         (filterStatus === "rejected" && p.verificationRejected);
-      return matchSearch && matchFilter;
+      return matchSearch && matchRole && matchFilter;
     });
-  }, [pharmacies, search, filterStatus]);
+  }, [partners, search, filterRole, filterStatus]);
 
   function getVerificationStatus(p) {
     if (p.verified) return "verified";
@@ -124,27 +147,28 @@ export default function PharmacyVerification() {
     if (!pendingAction || actionLoading) return;
     setActionLoading(true);
     const { type, pharmacy } = pendingAction;
+    const displayName = getPartnerDisplayName(pharmacy);
     try {
       if (type === "verify") {
         await verifyPharmacy(pharmacy.id);
-        setPharmacies((prev) =>
+        setPartners((prev) =>
           prev.map((p) =>
             p.id === pharmacy.id
               ? { ...p, verified: true, verificationRejected: false, status: "active" }
               : p,
           ),
         );
-        showToast((pharmacy.pharmacyName || pharmacy.fullName) + " has been verified.", "success");
+        showToast(displayName + " has been verified.", "success");
       } else {
         await rejectPharmacy(pharmacy.id);
-        setPharmacies((prev) =>
+        setPartners((prev) =>
           prev.map((p) =>
             p.id === pharmacy.id
               ? { ...p, verified: false, verificationRejected: true, status: "suspended" }
               : p,
           ),
         );
-        showToast((pharmacy.pharmacyName || pharmacy.fullName) + " has been rejected.", "success");
+        showToast(displayName + " has been rejected.", "success");
       }
       setPendingAction(null);
     } catch (err) {
@@ -157,22 +181,36 @@ export default function PharmacyVerification() {
 
   const columns = [
     {
-      key: "pharmacy",
-      label: "Pharmacy",
+      key: "partner",
+      label: "Business / Contact",
       render: (p) => (
         <div>
-          <p className="font-bold text-ink">{p.pharmacyName || p.fullName || "—"}</p>
+          <p className="font-bold text-ink">{getPartnerDisplayName(p)}</p>
           <p className="text-xs text-muted">{p.email}</p>
         </div>
       ),
     },
     {
+      key: "role",
+      label: "Account Type",
+      render: (p) =>
+        p.role === "distributor" ? (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-100 px-2.5 py-1 text-xs font-bold text-sky-800">
+            <Truck className="h-3.5 w-3.5" />
+            Distributor
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-100 px-2.5 py-1 text-xs font-bold text-brand-800">
+            <Store className="h-3.5 w-3.5" />
+            Pharmacy
+          </span>
+        ),
+    },
+    {
       key: "license",
-      label: "DRAP License",
+      label: "License Number",
       render: (p) => (
-        <span className="font-mono text-sm text-ink">
-          {p.drapLicenseNumber || "—"}
-        </span>
+        <span className="font-mono text-sm text-ink">{getPartnerLicense(p)}</span>
       ),
     },
     {
@@ -228,28 +266,42 @@ export default function PharmacyVerification() {
     },
   ];
 
-  const pharmacyName =
-    (pendingAction && pendingAction.pharmacy && (pendingAction.pharmacy.pharmacyName || pendingAction.pharmacy.fullName)) ||
-    "this pharmacy";
+  const partnerName =
+    (pendingAction &&
+      pendingAction.pharmacy &&
+      getPartnerDisplayName(pendingAction.pharmacy)) ||
+    "this account";
   const isVerifying = pendingAction && pendingAction.type === "verify";
 
   return (
     <>
       <PageHeader
-        description="Review and verify pharmacy accounts before they can access procurement features."
+        description="Review and verify Pharmacy (DRAP) and Distributor (DSL — Drug Sale License) accounts."
         icon={Store}
-        title="Pharmacy Verification"
+        title="Pharmacy & Distributor Verification"
       />
 
       <div className="mt-6 app-card p-5">
-        <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_220px]">
+        <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_200px_200px]">
           <SearchInput
-            label="Search pharmacies"
+            label="Search partners"
             onChange={setSearch}
             onClear={() => setSearch("")}
-            placeholder="Search by name, email, license, or city"
+            placeholder="Search by business name, email, DSL/DRAP license, or city"
             value={search}
           />
+          <label className="grid gap-2 text-sm font-bold text-muted">
+            Account type
+            <select
+              className="app-input"
+              onChange={(e) => setFilterRole(e.target.value)}
+              value={filterRole}
+            >
+              <option value="all">All types</option>
+              <option value="pharmacy">Pharmacies</option>
+              <option value="distributor">Distributors (DSL)</option>
+            </select>
+          </label>
           <label className="grid gap-2 text-sm font-bold text-muted">
             Verification status
             <select
@@ -257,7 +309,7 @@ export default function PharmacyVerification() {
               onChange={(e) => setFilterStatus(e.target.value)}
               value={filterStatus}
             >
-              <option value="all">All pharmacies</option>
+              <option value="all">All statuses</option>
               <option value="pending">Pending</option>
               <option value="verified">Verified</option>
               <option value="rejected">Rejected</option>
@@ -271,38 +323,50 @@ export default function PharmacyVerification() {
         {status === "error" && (
           <ErrorMessage
             message={error}
-            title="Pharmacy list could not be loaded"
+            title="Verification list could not be loaded"
           />
         )}
         {status === "success" && visible.length > 0 && (
           <DataTable
             columns={columns}
-            emptyMessage="No pharmacies matched the current filters."
+            emptyMessage="No accounts matched the current filters."
             rows={visible}
           />
         )}
         {status === "success" && visible.length === 0 && (
           <EmptyState
-            description="Try changing the search or status filter."
-            icon={search || filterStatus !== "all" ? Search : ShieldCheck}
-            title="No pharmacies found"
+            description="Try changing the search, role, or status filter."
+            icon={
+              search || filterStatus !== "all" || filterRole !== "all"
+                ? Search
+                : ShieldCheck
+            }
+            title="No partner accounts found"
           />
         )}
       </div>
 
       <ConfirmActionModal
-        actionLabel={isVerifying ? "Verify pharmacy" : "Reject pharmacy"}
+        actionLabel={isVerifying ? "Verify account" : "Reject account"}
         danger={!isVerifying}
         description={
           isVerifying
-            ? pharmacyName + " will be approved and can access procurement features."
-            : pharmacyName + " will be blocked from procurement features until re-verified."
+            ? partnerName +
+              " will be approved and can access verified exchange & offer features."
+            : partnerName +
+              " will be blocked from verified exchange & offer features until re-verified."
         }
         isLoading={actionLoading}
         isOpen={Boolean(pendingAction)}
-        onClose={() => { if (!actionLoading) setPendingAction(null); }}
+        onClose={() => {
+          if (!actionLoading) setPendingAction(null);
+        }}
         onConfirm={confirmAction}
-        title={isVerifying ? "Verify " + pharmacyName + "?" : "Reject " + pharmacyName + "?"}
+        title={
+          isVerifying
+            ? "Verify " + partnerName + "?"
+            : "Reject " + partnerName + "?"
+        }
       />
     </>
   );

@@ -1,38 +1,77 @@
-import { Bell, Bot, FileSearch, Search } from "lucide-react";
-import { Link } from "react-router-dom";
+import { ArrowLeftRight, Bot, FileSearch, Search, Truck } from "lucide-react";
+import { Link, Navigate } from "react-router-dom";
+import { useAuth } from "@/features/auth/context/AuthContext.jsx";
 import PageHeader from "@/shared/components/ui/PageHeader.jsx";
 import SafetyNotice from "@/shared/components/ui/SafetyNotice.jsx";
 import { safetyNotice } from "@/shared/constants/appConstants.js";
 
-const cards = [
+const awarenessCards = [
   {
     title: "Search Medicine",
-    text: "Find composition-based alternatives and precautions.",
+    text: "Search DRAP & imported records for composition-based generic alternatives and precautions.",
     icon: Search,
     path: "/search-medicine",
   },
   {
     title: "Upload Prescription",
-    text: "Interface preview only; OCR is not connected.",
+    text: "Scan handwritten or printed prescriptions using CureWise OCR or your live camera.",
     icon: FileSearch,
     path: "/upload-prescription",
   },
   {
     title: "AI Assistant",
-    text: "Interface preview only; AI responses are not connected.",
+    text: "Ask general medicine questions backed by verified clinical monographs.",
     icon: Bot,
     path: "/ai-assistant",
   },
 ];
 
+const pharmacyCards = [
+  {
+    title: "Pharmacy Branch Exchange",
+    text: "Connect branches, share live stock catalogues, and coordinate stock via real-time chat.",
+    icon: ArrowLeftRight,
+    path: "/exchange",
+  },
+  {
+    title: "Distributor Medicine Requests",
+    text: "Post medicine requests with their generic formula to receive offers from DSL-licensed Distributors.",
+    icon: Truck,
+    path: "/distributor-requests",
+  },
+];
+
 export default function Dashboard() {
+  const { role, userProfile } = useAuth();
+
+  // Distributors go straight to their dedicated Pharmacy Requests & Formula Offers workspace
+  if (role === "distributor") {
+    return <Navigate replace to="/distributor-requests" />;
+  }
+
+  const cards =
+    role === "pharmacy" ? [...pharmacyCards, ...awarenessCards] : awarenessCards;
+
   return (
     <>
       <PageHeader
-        description="Your CureWise workspace for medicine awareness."
+        description={
+          role === "pharmacy"
+            ? `${userProfile?.pharmacyName || "Pharmacy"} workspace — manage branch stock, post Distributor requests, and access medicine tools.`
+            : "Your CureWise workspace for medicine awareness, prescription OCR, and verified monographs."
+        }
         title="Dashboard"
       />
       <SafetyNotice>{safetyNotice}</SafetyNotice>
+
+      {role === "pharmacy" && userProfile?.status === "pending" && (
+        <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          <strong>Verification Pending:</strong> Your pharmacy license is
+          awaiting administrator approval before branch exchange and distributor
+          requests unlock.
+        </div>
+      )}
+
       <div className="mt-7 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         {cards.map((card) => {
           const Icon = card.icon;
@@ -53,15 +92,6 @@ export default function Dashboard() {
           );
         })}
       </div>
-      <section className="app-card mt-7 p-6">
-        <div className="flex items-center gap-3">
-          <Bell className="h-5 w-5 text-brand-700" />
-          <h2 className="text-xl font-extrabold text-ink">Recent Activity</h2>
-        </div>
-        <p className="mt-4 text-muted">
-          Activity tracking is not connected in this build.
-        </p>
-      </section>
     </>
   );
 }

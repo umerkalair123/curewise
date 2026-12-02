@@ -2,6 +2,7 @@ node_modules/
 dist/
 coverage/
 backups/
+archive/backups/
 .firebase/
 .env
 .env.local
@@ -22,3 +23,4 @@ firebase-service-account*.json
 server/.venv/
 server/models/
 server/__pycache__/
+**/__pycache__/

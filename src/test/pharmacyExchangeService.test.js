@@ -16,12 +16,14 @@ vi.mock("@/config/firebaseFirestore.js", () => ({ db: {} }));
 import { addDoc, onSnapshot, updateDoc } from "firebase/firestore";
 import {
   closeRequest,
+  formulasMatch,
   postRequest,
+  submitDistributorOffer,
   subscribeChat,
   subscribeRequests,
 } from "@/features/exchange/services/exchangeService.js";
 
-describe("pharmacy exchange service", () => {
+describe("pharmacy & distributor exchange service", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it.each([
@@ -46,11 +48,12 @@ describe("pharmacy exchange service", () => {
     },
   );
 
-  it("publishes the owner and server timestamp required by the rules", async () => {
+  it("publishes generic formula, owner, and server timestamp on request creation", async () => {
     const values = {
-      medicineName: "Panadol",
+      medicineName: "Augmentin 625mg",
+      genericFormula: "Amoxicillin + Clavulanic Acid",
       quantity: "10",
-      unit: "strips",
+      unit: "boxes",
       notes: "",
       postedBy: "pharmacy-1",
       pharmacyName: "Test Pharmacy",
@@ -59,9 +62,60 @@ describe("pharmacy exchange service", () => {
     await postRequest(values);
     expect(addDoc).toHaveBeenCalledWith("pharmacyRequests", {
       ...values,
+      normalizedFormula: "amoxicillin clavulanic acid",
       status: "open",
       createdAt: "server-time",
     });
+  });
+
+  it("matches identical and salt-equivalent generic formulas while rejecting unrelated salts", () => {
+    expect(formulasMatch("Paracetamol 500mg", "Paracetamol")).toBe(true);
+    expect(
+      formulasMatch(
+        "Amoxicillin + Clavulanic Acid",
+        "Amoxicillin / Clavulanic Acid 625mg",
+      ),
+    ).toBe(true);
+    expect(formulasMatch("Paracetamol 500mg", "Ibuprofen 400mg")).toBe(false);
+  });
+
+  it("allows distributor offers only when generic formula matches", async () => {
+    await expect(
+      submitDistributorOffer("req-1", {
+        offeredMedicineName: "Brufen 400mg",
+        genericFormula: "Ibuprofen 400mg",
+        requestGenericFormula: "Paracetamol 500mg",
+        availableQuantity: "15",
+        unit: "boxes",
+        pricePerUnit: "45",
+        distributorId: "dist-1",
+        distributorName: "Premier Distributors",
+        dslLicenseNumber: "DSL-LHR-07-111",
+      }),
+    ).rejects.toThrow(/must match the requested formula/i);
+
+    await submitDistributorOffer("req-1", {
+      offeredMedicineName: "Disprol 500mg",
+      genericFormula: "Paracetamol 500mg",
+      requestGenericFormula: "Paracetamol 500mg",
+      availableQuantity: "15",
+      unit: "boxes",
+      pricePerUnit: "25",
+      distributorId: "dist-1",
+      distributorName: "Premier Distributors",
+      dslLicenseNumber: "DSL-LHR-07-111",
+      city: "Lahore",
+    });
+
+    expect(addDoc).toHaveBeenCalledWith(
+      "pharmacyRequests/req-1/offers",
+      expect.objectContaining({
+        offeredMedicineName: "Disprol 500mg",
+        genericFormula: "Paracetamol 500mg",
+        dslLicenseNumber: "DSL-LHR-07-111",
+        status: "pending",
+      }),
+    );
   });
 
   it("closes a request without changing its other fields", async () => {

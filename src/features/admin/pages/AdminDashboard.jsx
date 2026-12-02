@@ -111,7 +111,7 @@ export default function AdminDashboard() {
         <StatCard
           color="bg-teal-600"
           icon={ShieldCheck}
-          label="Verified Pharmacies"
+          label="Verified Partners"
           to="/admin/pharmacies"
           value={
             stats.totalPharmacies !== null && stats.pendingPharmacies !== null
@@ -136,9 +136,9 @@ export default function AdminDashboard() {
           to="/admin/medicines"
         />
         <QuickLink
-          description="Review pharmacy DRAP license submissions and approve access."
+          description="Review pharmacy DRAP and distributor DSL license submissions and approve access."
           icon={Store}
-          label="Pharmacy Verification"
+          label="Partner Verification"
           to="/admin/pharmacies"
         />
         <QuickLink
