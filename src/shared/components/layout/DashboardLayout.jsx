@@ -8,6 +8,7 @@ import { useToast } from "@/shared/context/ToastContext.jsx";
 import Logo from "./Logo.jsx";
 import MobileMenu from "./MobileMenu.jsx";
 import Sidebar from "./Sidebar.jsx";
+import SandboxModeBanner from "@/features/auth/components/SandboxModeBanner.jsx";
 
 /** Shared responsive shell for patient and admin dashboard routes. */
 export default function DashboardLayout({
@@ -41,6 +42,12 @@ export default function DashboardLayout({
 
   return (
     <div className="min-h-screen bg-brand-50">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-brand-600 focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-white focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
       <div className="flex">
         <Sidebar
           ariaLabel={ariaLabel}
@@ -52,6 +59,7 @@ export default function DashboardLayout({
           sectionTitle={sectionTitle}
         />
         <div className="min-w-0 flex-1">
+          <SandboxModeBanner />
           <header className="sticky top-0 z-20 flex h-20 items-center justify-between border-b border-slate-200 bg-white/90 px-5 backdrop-blur lg:hidden">
             <Logo to={homePath} />
             <div className="flex items-center gap-2">
@@ -65,7 +73,7 @@ export default function DashboardLayout({
               />
             </div>
           </header>
-          <main className="page-shell">
+          <main id="main-content" tabIndex={-1} className="page-shell focus:outline-none">
             <Outlet />
           </main>
         </div>

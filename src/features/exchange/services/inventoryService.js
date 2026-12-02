@@ -1,19 +1,18 @@
 import {
-  addDoc,
   collection,
-  deleteDoc,
   doc,
   getDocs,
-  limit,
-  onSnapshot,
   orderBy,
   query,
   serverTimestamp,
-  setDoc,
   where,
   writeBatch,
 } from "firebase/firestore";
 import { db } from "@/config/firebaseFirestore.js";
+import {
+  getSandboxCatalogueItems,
+  saveSandboxCatalogueItems,
+} from "@/features/auth/services/sandboxDemoService.js";
 
 const INVENTORY_COLLECTION = "pharmacyInventories";
 
@@ -238,6 +237,12 @@ export function downloadSampleCSVTemplate() {
   URL.revokeObjectURL(url);
 }
 
+function optionalCount(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const number = Number(value);
+  return Number.isFinite(number) && number >= 0 ? Math.floor(number) : null;
+}
+
 /**
  * Bulk uploads parsed items into Firestore for the current pharmacy.
  */
@@ -247,6 +252,27 @@ export async function uploadPharmacyInventory(pharmacyUser, items) {
   }
   if (!items || items.length === 0) {
     throw new Error("No items provided for upload.");
+  }
+
+  if (pharmacyUser.uid === "sandbox-pharmacy-pk" || pharmacyUser.isSandbox) {
+    const mapped = items.map((item, idx) => ({
+      id: `sbx-cat-${Date.now()}-${idx}`,
+      medicineName: item.medicineName,
+      genericName: item.genericName || "",
+      form: item.form || "Tablet",
+      quantity: Number(item.quantity) || 0,
+      price: item.price !== null ? Number(item.price) : null,
+      expiryDate: item.expiryDate || "",
+      batchNo: item.batchNo || "",
+      reorderLevel: optionalCount(item.reorderLevel),
+      reorderQuantity: optionalCount(item.reorderQuantity),
+      pharmacyId: pharmacyUser.uid,
+      pharmacyName:
+        pharmacyUser.pharmacyName || pharmacyUser.fullName || "Sandbox Pharmacy",
+      city: pharmacyUser.city || "Islamabad",
+    }));
+    saveSandboxCatalogueItems(mapped);
+    return mapped.length;
   }
 
   // 1. Delete existing inventory for this pharmacy in batches
@@ -280,6 +306,8 @@ export async function uploadPharmacyInventory(pharmacyUser, items) {
         price: item.price !== null ? Number(item.price) : null,
         expiryDate: item.expiryDate || "",
         batchNo: item.batchNo || "",
+        reorderLevel: optionalCount(item.reorderLevel),
+        reorderQuantity: optionalCount(item.reorderQuantity),
         pharmacyId: pharmacyUser.uid,
         pharmacyName: pharmacyUser.pharmacyName || pharmacyUser.fullName || "Pharmacy",
         city: pharmacyUser.city || "Islamabad",
@@ -297,6 +325,9 @@ export async function uploadPharmacyInventory(pharmacyUser, items) {
  * Fetches all inventory items uploaded by a specific pharmacy.
  */
 export async function getPharmacyInventory(pharmacyId) {
+  if (pharmacyId === "sandbox-pharmacy-pk") {
+    return getSandboxCatalogueItems();
+  }
   const q = query(
     collection(db, INVENTORY_COLLECTION),
     where("pharmacyId", "==", pharmacyId),
@@ -310,6 +341,10 @@ export async function getPharmacyInventory(pharmacyId) {
  * Clears all uploaded inventory for the given pharmacy.
  */
 export async function clearPharmacyInventory(pharmacyId) {
+  if (pharmacyId === "sandbox-pharmacy-pk") {
+    saveSandboxCatalogueItems([]);
+    return;
+  }
   const q = query(
     collection(db, INVENTORY_COLLECTION),
     where("pharmacyId", "==", pharmacyId),
@@ -320,204 +355,89 @@ export async function clearPharmacyInventory(pharmacyId) {
   await batch.commit();
 }
 
+const catalogueKey = (value) =>
+  String(value || "")
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
 /**
- * Searches and browses catalogue items across all pharmacies or a specific pharmacy.
+ * Adds stock received from a licensed distributor to the pharmacy's own
+ * catalogue: merged into an existing row of the same medicine and form, or added
+ * as a new row. Expiry and batch are only recorded when they are known.
  */
-export async function browsePharmacyCatalogues({ searchQuery = "", cityFilter = "All" } = {}) {
-  const q = query(
-    collection(db, INVENTORY_COLLECTION),
-    orderBy("updatedAt", "desc"),
-    limit(300),
+export async function receiveStockIntoCatalogue(
+  pharmacyUser,
+  { medicineName, genericName = "", form = "", quantity, expiryDate = "", batchNo = "" },
+) {
+  const received = Number.parseInt(String(quantity ?? "").trim(), 10);
+  const name = String(medicineName || "")
+    .replace(/\s*\([^)]*\)\s*$/, "")
+    .trim();
+  if (!name) throw new Error("The received medicine needs a name.");
+  if (!Number.isFinite(received) || received <= 0) {
+    throw new Error("Received quantity must be at least 1.");
+  }
+  const items = await getPharmacyInventory(pharmacyUser.uid);
+  const key = catalogueKey(name);
+  const existing = items.find(
+    (item) =>
+      catalogueKey(item.medicineName) === key &&
+      (!form || !item.form || catalogueKey(item.form) === catalogueKey(form)),
   );
-  const snap = await getDocs(q);
-  let results = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-
-  if (cityFilter && cityFilter !== "All") {
-    results = results.filter(
-      (item) => item.city?.toLowerCase() === cityFilter.toLowerCase(),
-    );
-  }
-
-  if (searchQuery.trim()) {
-    const term = searchQuery.toLowerCase().trim();
-    results = results.filter(
-      (item) =>
-        item.medicineName?.toLowerCase().includes(term) ||
-        item.genericName?.toLowerCase().includes(term) ||
-        item.pharmacyName?.toLowerCase().includes(term),
-    );
-  }
-
-  return results;
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// TARGETED PHARMACY-TO-PHARMACY & BRANCH SHARING
-// ─────────────────────────────────────────────────────────────────────────────
-
-const SHARED_CATALOGUES_COLLECTION = "sharedCatalogues";
-
-/**
- * Fetches all registered pharmacies in the network (except the current user)
- * to populate the branch/partner selector.
- */
-export async function getPartnerPharmacies(currentUserId) {
-  const q = query(
-    collection(db, "users"),
-    where("role", "==", "pharmacy"),
-    orderBy("createdAt", "desc"),
-  );
-  const snap = await getDocs(q);
-  return snap.docs
-    .map((d) => ({ id: d.id, ...d.data() }))
-    .filter((u) => u.id !== currentUserId && u.status !== "removed");
-}
-
-const BRANCHES_SUBCOLLECTION = "branches";
-
-/**
- * Gets the connected branch pharmacies for the current user.
- */
-export async function getUserBranches(currentUserId) {
-  if (!currentUserId) return [];
-  try {
-    const q = query(
-      collection(db, "users", currentUserId, BRANCHES_SUBCOLLECTION),
-    );
-    const snap = await getDocs(q);
-    if (!snap.empty) {
-      return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-    }
-  } catch (err) {
-    if (import.meta.env.DEV) console.warn("Failed to load user branches from Firestore:", err);
-  }
-
-  // Fallback: load partner pharmacies from network
-  return getPartnerPharmacies(currentUserId);
-}
-
-/**
- * Adds a pharmacy to the user's connected branches.
- */
-export async function addUserBranch(currentUserId, branchPharmacy) {
-  if (!currentUserId || !branchPharmacy?.id) return;
-  const docRef = doc(db, "users", currentUserId, BRANCHES_SUBCOLLECTION, branchPharmacy.id);
-  const data = {
-    id: branchPharmacy.id,
-    pharmacyName: branchPharmacy.pharmacyName || branchPharmacy.fullName || "Pharmacy",
-    fullName: branchPharmacy.fullName || branchPharmacy.pharmacyName || "Pharmacy",
-    city: branchPharmacy.city || "Pakistan",
-    status: branchPharmacy.status || "active",
-    addedAt: serverTimestamp(),
-  };
-  await setDoc(docRef, data);
-  return data;
-}
-
-/**
- * Removes a pharmacy from the user's connected branches.
- */
-export async function removeUserBranch(currentUserId, branchId) {
-  if (!currentUserId || !branchId) return;
-  await deleteDoc(doc(db, "users", currentUserId, BRANCHES_SUBCOLLECTION, branchId));
-}
-
-/**
- * Creates a direct, private catalogue share between sender and a specific target pharmacy/branch.
- */
-export async function shareDirectCatalogue({
-  senderUser,
-  recipientPharmacy,
-  title,
-  note = "",
-  items = [],
-}) {
-  if (!senderUser?.uid) {
-    throw new Error("Authenticated sender pharmacy required.");
-  }
-  if (!recipientPharmacy?.id) {
-    throw new Error("Please select a target pharmacy or branch to share with.");
-  }
-  if (!items || items.length === 0) {
-    throw new Error("No medicines provided to share.");
-  }
-
-  const payload = {
-    title:
-      title?.trim() ||
-      `${senderUser.pharmacyName || senderUser.fullName || "Pharmacy"} Stock Catalogue`,
-    note: note.trim(),
-    senderId: senderUser.uid,
-    senderName: senderUser.pharmacyName || senderUser.fullName || "Pharmacy",
-    senderCity: senderUser.city || "Islamabad",
-    recipientId: recipientPharmacy.id,
-    recipientName:
-      recipientPharmacy.pharmacyName ||
-      recipientPharmacy.fullName ||
-      "Partner Pharmacy",
-    recipientCity: recipientPharmacy.city || "",
-    itemCount: items.length,
-    items,
-    status: "active",
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  };
-
-  const docRef = await addDoc(collection(db, SHARED_CATALOGUES_COLLECTION), payload);
-  return { id: docRef.id, ...payload };
-}
-
-/**
- * Real-time listener for catalogues shared directly with or by the current pharmacy.
- */
-export function subscribeSharedCatalogues(userId, callback, onError) {
-  if (!userId) {
-    callback({ received: [], sent: [] });
-    return () => {};
-  }
-
-  const qReceived = query(
-    collection(db, SHARED_CATALOGUES_COLLECTION),
-    where("recipientId", "==", userId),
-    orderBy("createdAt", "desc"),
-  );
-
-  const qSent = query(
-    collection(db, SHARED_CATALOGUES_COLLECTION),
-    where("senderId", "==", userId),
-    orderBy("createdAt", "desc"),
-  );
-
-  let received = [];
-  let sent = [];
-
-  const unsubReceived = onSnapshot(
-    qReceived,
-    (snap) => {
-      received = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-      callback({ received, sent });
-    },
-    onError,
-  );
-
-  const unsubSent = onSnapshot(
-    qSent,
-    (snap) => {
-      sent = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-      callback({ received, sent });
-    },
-    onError,
-  );
-
-  return () => {
-    unsubReceived();
-    unsubSent();
+  const next = existing
+    ? items.map((item) =>
+        item === existing
+          ? {
+              ...item,
+              quantity: (Number(item.quantity) || 0) + received,
+              expiryDate: expiryDate || item.expiryDate || "",
+              batchNo: batchNo || item.batchNo || "",
+            }
+          : item,
+      )
+    : [
+        ...items,
+        {
+          medicineName: name,
+          genericName,
+          form: form || "Tablet",
+          quantity: received,
+          price: null,
+          expiryDate,
+          batchNo,
+        },
+      ];
+  await saveCatalogueItems(pharmacyUser, next);
+  return {
+    medicineName: existing?.medicineName || name,
+    quantity: existing ? (Number(existing.quantity) || 0) + received : received,
+    merged: Boolean(existing),
   };
 }
 
 /**
- * Removes or revokes a previously shared catalogue.
+ * Replaces the pharmacy's catalogue with `items`, keeping every known field
+ * (including reorder level/quantity). An empty list clears the catalogue.
  */
-export async function deleteSharedCatalogue(catalogueId) {
-  await deleteDoc(doc(db, SHARED_CATALOGUES_COLLECTION, catalogueId));
+export async function saveCatalogueItems(pharmacyUser, items) {
+  if (!items.length) {
+    await clearPharmacyInventory(pharmacyUser.uid);
+    return 0;
+  }
+  return uploadPharmacyInventory(
+    pharmacyUser,
+    items.map((item) => ({
+      medicineName: item.medicineName,
+      genericName: item.genericName || "",
+      form: item.form || "Tablet",
+      quantity: Math.max(0, Number(item.quantity) || 0),
+      price: item.price ?? null,
+      expiryDate: item.expiryDate || "",
+      batchNo: item.batchNo || "",
+      reorderLevel: item.reorderLevel ?? null,
+      reorderQuantity: item.reorderQuantity ?? null,
+    })),
+  );
 }

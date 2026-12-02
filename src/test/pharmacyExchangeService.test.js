@@ -63,9 +63,28 @@ describe("pharmacy & distributor exchange service", () => {
     expect(addDoc).toHaveBeenCalledWith("pharmacyRequests", {
       ...values,
       normalizedFormula: "amoxicillin clavulanic acid",
+      urgency: "normal",
       status: "open",
       createdAt: "server-time",
     });
+  });
+
+  it("rejects non-numeric or zero quantities before writing a request", async () => {
+    const base = {
+      medicineName: "Augmentin 625mg",
+      genericFormula: "Amoxicillin + Clavulanic Acid",
+      unit: "boxes",
+      postedBy: "pharmacy-1",
+      pharmacyName: "Test Pharmacy",
+      city: "Islamabad",
+    };
+    addDoc.mockClear();
+    for (const quantity of ["abc", "0", "-3", "2.5", ""]) {
+      await expect(postRequest({ ...base, quantity })).rejects.toThrow(
+        /whole-number quantity/,
+      );
+    }
+    expect(addDoc).not.toHaveBeenCalled();
   });
 
   it("matches identical and salt-equivalent generic formulas while rejecting unrelated salts", () => {
@@ -77,6 +96,18 @@ describe("pharmacy & distributor exchange service", () => {
       ),
     ).toBe(true);
     expect(formulasMatch("Paracetamol 500mg", "Ibuprofen 400mg")).toBe(false);
+  });
+
+  it("never treats a single ingredient or a different strength as the same formula", () => {
+    expect(formulasMatch("Amoxicillin", "Amoxicillin + Clavulanic Acid")).toBe(false);
+    expect(formulasMatch("Salbutamol 100mcg", "Salbutamol 200mcg")).toBe(false);
+    expect(formulasMatch("Salbutamol 100 mcg", "Salbutamol 100mcg")).toBe(true);
+    expect(
+      formulasMatch(
+        "Human Insulin Isophane 70% + Regular 30% 100IU/ml",
+        "Human Insulin Isophane 70% + Regular 30%",
+      ),
+    ).toBe(true);
   });
 
   it("allows distributor offers only when generic formula matches", async () => {

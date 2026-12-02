@@ -1,4 +1,12 @@
-import { ArrowLeftRight, Bot, FileSearch, Search, Truck } from "lucide-react";
+import {
+  PackageSearch,
+  Bot,
+  FileSearch,
+  Lock,
+  MessageSquare,
+  Search,
+  Truck,
+} from "lucide-react";
 import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "@/features/auth/context/AuthContext.jsx";
 import PageHeader from "@/shared/components/ui/PageHeader.jsx";
@@ -7,31 +15,52 @@ import { safetyNotice } from "@/shared/constants/appConstants.js";
 
 const awarenessCards = [
   {
-    title: "Search Medicine",
-    text: "Search DRAP & imported records for composition-based generic alternatives and precautions.",
+    title: "Search Medicine & Formulas",
+    text: "Search medicines by brand or active formula, compare generic alternatives, and save to your encrypted history.",
     icon: Search,
     path: "/search-medicine",
   },
   {
-    title: "Upload Prescription",
-    text: "Scan handwritten or printed prescriptions using CureWise OCR or your live camera.",
+    title: "Prescription OCR + AI",
+    text: "Fast local OCR detects prescription text layers, while Gemini translates medicines and explains why each is prescribed.",
     icon: FileSearch,
     path: "/upload-prescription",
   },
   {
-    title: "AI Assistant",
-    text: "Ask general medicine questions backed by verified clinical monographs.",
+    title: "AI Awareness Assistant",
+    text: "Ask general medicine questions with one-click handoff to a licensed Pharmacy Consultation.",
     icon: Bot,
     path: "/ai-assistant",
   },
 ];
 
+const userExtraCards = [
+  {
+    title: "Pharmacist Consultation & Updates",
+    text: "Speak 1-to-1 with a licensed pharmacist for guidance, and receive updates on relevant pharmacies carrying your medicine.",
+    icon: MessageSquare,
+    path: "/pharmacy-consultation",
+  },
+  {
+    title: "Encrypted Brand & Medicine History",
+    text: "Select or write the medicine brands you take and record them as Being Taken, Still in Progress, or Just Searching.",
+    icon: Lock,
+    path: "/profile",
+  },
+];
+
 const pharmacyCards = [
   {
-    title: "Pharmacy Branch Exchange",
-    text: "Connect branches, share live stock catalogues, and coordinate stock via real-time chat.",
-    icon: ArrowLeftRight,
-    path: "/exchange",
+    title: "Patient Consultations",
+    text: "Respond to nearby patients inquiring about medicines listed in your Pharmacy Profile Catalogue.",
+    icon: MessageSquare,
+    path: "/pharmacy-consultation",
+  },
+  {
+    title: "Stock & Shortages",
+    text: "See out-of-stock, low-stock and expiring items in your catalogue and source shortages from DSL-licensed distributors.",
+    icon: PackageSearch,
+    path: "/pharmacy-stock",
   },
   {
     title: "Distributor Medicine Requests",
@@ -50,7 +79,9 @@ export default function Dashboard() {
   }
 
   const cards =
-    role === "pharmacy" ? [...pharmacyCards, ...awarenessCards] : awarenessCards;
+    role === "pharmacy"
+      ? [...pharmacyCards, ...awarenessCards]
+      : [...awarenessCards, ...userExtraCards];
 
   return (
     <>
@@ -67,7 +98,7 @@ export default function Dashboard() {
       {role === "pharmacy" && userProfile?.status === "pending" && (
         <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           <strong>Verification Pending:</strong> Your pharmacy license is
-          awaiting administrator approval before branch exchange and distributor
+          awaiting administrator approval before stock alerts and distributor
           requests unlock.
         </div>
       )}

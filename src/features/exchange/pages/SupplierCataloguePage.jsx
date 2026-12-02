@@ -1,75 +1,116 @@
-import { PackageSearch, Search, ShoppingBag } from "lucide-react";
-import { useEffect, useState } from "react";
+import { PackageSearch, Search, ShieldAlert, ShoppingBag, Truck } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { addDoc, collection, getDocs, orderBy, query, serverTimestamp } from "firebase/firestore";
 import { db } from "@/config/firebaseFirestore.js";
 import { useAuth } from "@/features/auth/context/AuthContext.jsx";
+import { isSyntheticPakistanDbMode } from "@/features/medicines/services/medicineRepository.js";
 import Button from "@/shared/components/ui/Button.jsx";
 import EmptyState from "@/shared/components/ui/EmptyState.jsx";
 import LoadingSkeleton from "@/shared/components/ui/LoadingSkeleton.jsx";
 import PageHeader from "@/shared/components/ui/PageHeader.jsx";
-import { useToast } from "@/shared/context/ToastContext.jsx";
-
-const CATEGORIES = [
-  "All",
-  "Pain Relief",
-  "Antibiotics",
-  "Gastro",
-  "Respiratory",
-  "Allergy",
-  "Vitamins & Supplements",
-  "Diabetes",
-  "Cardiovascular",
-  "Cold & Flu",
-  "Steroids",
-];
+import { useOptionalToast } from "@/shared/context/ToastContext.jsx";
+import PostRequestModal from "../components/PostRequestModal.jsx";
+import {
+  SUPPLIER_CATEGORY_NAMES,
+  getDistributorCatalogue,
+  getSupplierCatalogue,
+} from "../data/islamabadDistributorsData.js";
 
 export default function SupplierCataloguePage() {
   const { userProfile } = useAuth();
-  const { showToast } = useToast();
+  const { showToast } = useOptionalToast();
   const [medicines, setMedicines] = useState([]);
+  const [isSynthetic, setIsSynthetic] = useState(false);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
   const [requesting, setRequesting] = useState(null);
   const [expanded, setExpanded] = useState(null);
+  const [requestData, setRequestData] = useState(null);
 
-  const isPharmacy = userProfile && userProfile.role === "pharmacy";
+  const isPharmacy = userProfile?.role === "pharmacy";
+  const isActivePharmacy = isPharmacy && userProfile?.status === "active";
+  const isDistributor = userProfile?.role === "distributor";
 
   useEffect(() => {
+    let active = true;
     async function load() {
+      const useSynthetic =
+        !db || isSyntheticPakistanDbMode() || Boolean(userProfile?.isSandbox);
+      if (useSynthetic) {
+        if (active) {
+          setMedicines(getSupplierCatalogue());
+          setIsSynthetic(true);
+          setLoading(false);
+        }
+        return;
+      }
       try {
-        const q = query(
-          collection(db, "supplierCatalogue"),
-          orderBy("name", "asc"),
+        const snap = await getDocs(
+          query(collection(db, "supplierCatalogue"), orderBy("name", "asc")),
         );
-        const snap = await getDocs(q);
-        setMedicines(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+        const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        if (!active) return;
+        if (items.length) {
+          setMedicines(items);
+        } else {
+          setMedicines(getSupplierCatalogue());
+          setIsSynthetic(true);
+        }
       } catch (err) {
         if (import.meta.env.DEV) console.error(err);
-        showToast("Could not load supplier catalogue.", "error");
+        if (active) {
+          setMedicines(getSupplierCatalogue());
+          setIsSynthetic(true);
+        }
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
     load();
-  }, [showToast]);
+    return () => {
+      active = false;
+    };
+  }, [userProfile?.isSandbox]);
 
+  const myStock = useMemo(() => {
+    if (!isDistributor) return new Map();
+    return new Map(
+      getDistributorCatalogue(userProfile?.uid).map((line) => [line.medicineId, line]),
+    );
+  }, [isDistributor, userProfile?.uid]);
+
+  const categories = isSynthetic
+    ? SUPPLIER_CATEGORY_NAMES
+    : ["All", ...new Set(medicines.map((m) => m.category).filter(Boolean))];
+
+  const term = search.trim().toLowerCase();
   const filtered = medicines.filter((m) => {
-    const name = m.name || "";
-    const cat = m.category || "";
-    const generic = m.generic || "";
     const matchSearch =
-      !search.trim() ||
-      name.toLowerCase().includes(search.toLowerCase()) ||
-      cat.toLowerCase().includes(search.toLowerCase()) ||
-      generic.toLowerCase().includes(search.toLowerCase());
-    const matchCategory = category === "All" || cat === category;
+      !term ||
+      [m.name, m.category, m.generic, m.manufacturer]
+        .filter(Boolean)
+        .some((value) => value.toLowerCase().includes(term));
+    const matchCategory = category === "All" || m.category === category;
     return matchSearch && matchCategory;
   });
 
   const handleRequest = async (medicine) => {
-    if (!isPharmacy) {
-      showToast("Only pharmacy accounts can place procurement requests.", "error");
+    if (!isActivePharmacy) {
+      showToast("Only verified pharmacy accounts can request stock.", "error");
+      return;
+    }
+    if (isSynthetic) {
+      const inStock = (medicine.offers || []).filter((o) => o.inStock);
+      setRequestData({
+        medicineName: medicine.name,
+        genericFormula: medicine.generic,
+        quantity: "20",
+        urgency: "normal",
+        notes: inStock.length
+          ? `Listed in stock by: ${inStock.map((o) => o.distributorName).join("; ")}.`
+          : "Currently listed as out of stock by network distributors.",
+      });
       return;
     }
     setRequesting(medicine.id);
@@ -102,37 +143,61 @@ export default function SupplierCataloguePage() {
     <>
       <PageHeader
         title="Supplier Catalogue"
-        description="Browse medicines from our supplier network and submit procurement requests."
+        description={
+          isDistributor
+            ? "What licensed Islamabad distributors list, with your own stock marked on each product."
+            : "Products listed by DSL-licensed Islamabad distributors, with wholesale prices and availability. Requests go to distributors only."
+        }
         icon={ShoppingBag}
       />
 
-      {!isPharmacy && (
+      {isSynthetic ? (
+        <p className="mb-4 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-700">
+          Showing synthetic test data for 3 Islamabad distributors. Prices are
+          illustrative.
+        </p>
+      ) : null}
+
+      {!isPharmacy && !isDistributor && (
         <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-          Only verified pharmacy accounts can submit procurement requests.
+          Only verified pharmacy accounts can request stock from distributors.
         </div>
       )}
 
       <div className="app-card mb-6 p-4">
-        <div className="grid gap-4 md:grid-cols-[1fr_220px]">
+        <div className="grid gap-4 md:grid-cols-[1fr_240px]">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+            <Search
+              className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+              aria-hidden="true"
+            />
             <input
               className="app-input w-full pl-9"
+              aria-label="Search supplier catalogue"
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by name, generic, or category..."
+              placeholder="Search by name, formula, manufacturer or category..."
               value={search}
             />
           </div>
+          <label className="sr-only" htmlFor="supplier-category">
+            Category
+          </label>
           <select
+            id="supplier-category"
             className="app-input"
             onChange={(e) => setCategory(e.target.value)}
             value={category}
           >
-            {CATEGORIES.map((c) => (
-              <option key={c} value={c}>{c}</option>
+            {categories.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
             ))}
           </select>
         </div>
+        <p className="mt-2 text-xs text-muted" aria-live="polite">
+          {loading ? "Loading…" : `${filtered.length} of ${medicines.length} products`}
+        </p>
       </div>
 
       {loading ? (
@@ -144,100 +209,153 @@ export default function SupplierCataloguePage() {
           description="Try changing the search or category filter."
         />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {filtered.map((medicine) => (
-            <div key={medicine.id} className="app-card flex flex-col p-5">
-
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="font-extrabold text-ink">{medicine.name || "Unknown"}</p>
-                  {medicine.generic ? (
-                    <p className="mt-0.5 text-xs text-muted">{medicine.generic}</p>
+        <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {filtered.slice(0, 90).map((medicine) => {
+            const mine = myStock.get(medicine.id);
+            return (
+              <li key={medicine.id} className="app-card flex flex-col p-5">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h2 className="font-extrabold text-ink">{medicine.name || "Unknown"}</h2>
+                    {medicine.generic ? (
+                      <p className="mt-0.5 text-xs text-muted">{medicine.generic}</p>
+                    ) : null}
+                  </div>
+                  {medicine.category ? (
+                    <span className="shrink-0 rounded-full bg-brand-100 px-2 py-0.5 text-xs font-bold text-brand-800">
+                      {medicine.category}
+                    </span>
                   ) : null}
                 </div>
-                {medicine.category ? (
-                  <span className="rounded-full bg-brand-100 px-2 py-0.5 text-xs font-bold text-brand-700 shrink-0">
-                    {medicine.category}
-                  </span>
-                ) : null}
-              </div>
 
-              <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
-                <div>
-                  <p className="text-xs text-muted">Price</p>
-                  <p className="font-bold text-ink">
-                    {medicine.price ? "PKR " + medicine.price : "N/A"}
+                <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-bold">
+                  {medicine.prescriptionRequired === "Rx" ? (
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">
+                      Prescription only
+                    </span>
+                  ) : null}
+                  {medicine.controlled ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-amber-900">
+                      <ShieldAlert className="h-3 w-3" aria-hidden="true" />
+                      Controlled: documented orders only
+                    </span>
+                  ) : null}
+                  {mine ? (
+                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-900">
+                      You stock this: {mine.stockUnits} units
+                    </span>
+                  ) : null}
+                </div>
+
+                <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
+                  <div>
+                    <dt className="text-xs text-muted">
+                      {isSynthetic ? "Lowest wholesale" : "Price"}
+                    </dt>
+                    <dd className="font-bold text-ink">
+                      {medicine.price ? "PKR " + medicine.price : "Out of stock"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted">Form</dt>
+                    <dd className="font-bold text-ink">{medicine.form || "N/A"}</dd>
+                  </div>
+                </dl>
+
+                {medicine.manufacturer ? (
+                  <p className="mt-2 text-xs text-muted">
+                    Manufacturer:{" "}
+                    <span className="font-bold text-ink">{medicine.manufacturer}</span>
                   </p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted">Form</p>
-                  <p className="font-bold text-ink">{medicine.form || "N/A"}</p>
-                </div>
-              </div>
+                ) : null}
 
-              {medicine.manufacturer ? (
-                <p className="mt-3 text-xs text-muted">
-                  Manufacturer:{" "}
-                  <span className="font-bold text-ink">{medicine.manufacturer}</span>
-                </p>
-              ) : null}
-
-              {medicine.sourceUrl ? (
-                <a
-                  className="mt-1 text-xs font-bold text-brand-600 hover:underline"
-                  href={medicine.sourceUrl}
-                  rel="noreferrer"
-                  target="_blank"
-                >
-                  View on DrugsInfo
-                </a>
-              ) : null}
-
-              {medicine.uses && medicine.uses.length > 0 ? (
-                <div className="mt-3">
-                  <p className="text-xs text-muted mb-1">Uses</p>
-                  <ul className="text-xs text-ink list-disc list-inside space-y-0.5">
-                    {medicine.uses.slice(0, 3).map((use, i) => (
-                      <li key={i}>{use}</li>
+                {medicine.offers?.length ? (
+                  <ul className="mt-3 space-y-1 text-xs" aria-label="Distributors listing this product">
+                    {medicine.offers.map((offer) => (
+                      <li key={offer.distributorId} className="flex items-center justify-between gap-2">
+                        <span className="truncate text-ink">{offer.distributorName}</span>
+                        <span className={offer.inStock ? "font-bold text-emerald-800" : "text-muted"}>
+                          {offer.inStock ? `PKR ${offer.wholesalePrice}` : "Out of stock"}
+                        </span>
+                      </li>
                     ))}
                   </ul>
-                </div>
-              ) : null}
+                ) : null}
 
-              {expanded === medicine.id && medicine.sideEffects && medicine.sideEffects.length > 0 ? (
-                <div className="mt-3">
-                  <p className="text-xs text-muted mb-1">Side Effects</p>
-                  <ul className="text-xs text-ink list-disc list-inside space-y-0.5">
-                    {medicine.sideEffects.slice(0, 5).map((se, i) => (
-                      <li key={i}>{se}</li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
+                {medicine.sourceUrl ? (
+                  <a
+                    className="mt-1 text-xs font-bold text-brand-700 hover:underline"
+                    href={medicine.sourceUrl}
+                    rel="noreferrer"
+                    target="_blank"
+                  >
+                    View on DrugsInfo
+                  </a>
+                ) : null}
 
-              <button
-                className="mt-2 text-xs text-brand-600 hover:underline text-left"
-                onClick={() => setExpanded(expanded === medicine.id ? null : medicine.id)}
-                type="button"
-              >
-                {expanded === medicine.id ? "Show less" : "Show side effects"}
-              </button>
+                {medicine.uses?.length ? (
+                  <div className="mt-3">
+                    <p className="mb-1 text-xs text-muted">Uses</p>
+                    <ul className="list-inside list-disc space-y-0.5 text-xs text-ink">
+                      {medicine.uses.slice(0, 3).map((use) => (
+                        <li key={use}>{use}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
 
-              <div className="mt-4">
-                <Button
-                  className="w-full"
-                  isLoading={requesting === medicine.id}
-                  onClick={() => handleRequest(medicine)}
-                  disabled={!isPharmacy}
-                >
-                  Request Procurement
-                </Button>
-              </div>
+                {medicine.sideEffects?.length ? (
+                  <>
+                    {expanded === medicine.id ? (
+                      <ul className="mt-3 list-inside list-disc space-y-0.5 text-xs text-ink">
+                        {medicine.sideEffects.slice(0, 5).map((se) => (
+                          <li key={se}>{se}</li>
+                        ))}
+                      </ul>
+                    ) : null}
+                    <button
+                      className="mt-2 text-left text-xs font-bold text-brand-700 hover:underline"
+                      aria-expanded={expanded === medicine.id}
+                      onClick={() => setExpanded(expanded === medicine.id ? null : medicine.id)}
+                      type="button"
+                    >
+                      {expanded === medicine.id ? "Hide side effects" : "Show side effects"}
+                    </button>
+                  </>
+                ) : null}
 
-            </div>
-          ))}
-        </div>
+                {isPharmacy ? (
+                  <div className="mt-auto pt-4">
+                    <Button
+                      className="w-full"
+                      icon={Truck}
+                      isLoading={requesting === medicine.id}
+                      onClick={() => handleRequest(medicine)}
+                      disabled={!isActivePharmacy}
+                    >
+                      Request from distributors
+                    </Button>
+                  </div>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
       )}
+      {filtered.length > 90 ? (
+        <p className="mt-4 text-center text-xs text-muted">
+          Showing the first 90 products. Search to narrow the list.
+        </p>
+      ) : null}
+
+      {isActivePharmacy ? (
+        <PostRequestModal
+          isOpen={Boolean(requestData)}
+          onClose={() => setRequestData(null)}
+          user={userProfile}
+          initialData={requestData}
+        />
+      ) : null}
     </>
   );
 }

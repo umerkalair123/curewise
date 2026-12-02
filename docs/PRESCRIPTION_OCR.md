@@ -1,29 +1,43 @@
-# MED07 prescription reader
+# Prescription reader (OCR + Gemini)
 
-The active upload flow is Gemini crop localization followed by the original MED07 reader. Gemini supplies coordinates only; no Gemini transcription or catalogue correction is substituted for the MED07 reading.
+The upload page calls `POST /api/prescriptions/ocr-gemini-read` on the local OCR server (`npm run ocr`, port 8000). The image is EXIF-corrected and resized to at most 1800 px before processing.
 
-## Run locally
+## Pipeline
 
-Keep `npm run ocr` running in one terminal and `npm run dev` in another. Upload a prescription and choose Extract Medicine Names. The uploaded image is sent to Google for cropping. The API key stays on the backend. Server configuration supports GEMINI_API_KEY and GEMINI_CROP_MODEL; the current configured/default crop model is gemini-3.5-flash-lite.
+1. **Line localization (local, about 200 ms).** `server/ocr_lines.py` uses only NumPy and Pillow, so OpenCV is not required. It divides out the paper background to remove phone-camera shadows, then binarizes the ink with a clamped Otsu threshold. Long printed rules and borders are removed before letters are smeared into word blobs. Blobs that span several touching handwritten lines are split at the emptiest rows. Fragments on the same line are merged, and the lines are returned in reading order.
+2. **Gemini read.** The whole page goes to Gemini at up to 1600 px (`GEMINI_OCR_IMAGE_MAX`). The prompt explains South Asian prescription conventions: Tab/Cap/Syp prefixes, `1+0+1`, OD/BD/TDS/HS/SOS/AC/PC, and `x 5/7` or `x 2/52` durations. It also tells the model to skip vitals, letterheads and advice lines. For each medicine Gemini returns:
+   - the raw line as written
+   - the corrected name, strength, form and generic formula
+   - the decoded dosing and duration
+   - awareness text
+   - `high`/`medium`/`low` confidence and alternative readings
+   - the line box (`box_2d`)
+3. **Zoomed re-read.** Up to six `low`/`medium` lines are cropped from the full-resolution image, upscaled, and read again in one batched call (`GEMINI_OCR_REFINE`). A new reading replaces the first one only when it is at least as confident. The first reading stays available as an alternative. If this pass fails, the first-pass results are kept.
+4. **Snapping and crops.** Each Gemini box is snapped to the detected ink lines. The vertical extent comes from the local lines and the horizontal extent comes from Gemini. This keeps margin notes on the same row, such as BP, out of the crop. The annotated preview numbers every medicine line to match its result card.
 
-MED07 files are in server/models/TROCR-MED-07/best, excluded from Git. The original weights have SHA256 0d8be0f9c5cdb3022027a408613aa7e278d05cb0a460262efb9988269b22c4b6. No training or weight changes are performed. CUREWISE_MED07_DIR can override the path.
+## Learning from reviews
 
-## Crop protection
+When a patient ticks "I checked this name", the page posts the AI reading, the confirmed name, the raw line and the line crop to `POST /api/prescriptions/feedback`. `server/ocr_feedback.py` then does three things:
 
-Gemini first locates complete names, then receives the original image and draft coordinates again to check missing words, salts, suffixes, and first/last characters. The server adds margins based on crop text height and expands through connected strokes crossing crop boundaries. Paper rules and other text rows are filtered heuristically. A potential photo-edge or crop-edge cut is flagged. These are best-effort checks: disconnected omitted words, unusual backgrounds, and incorrect Gemini regions can still be missed.
+- It appends the review to `server/training_data/corrections.jsonl`. This folder is ignored by Git.
+- It saves the crop and the confirmed name as a Hugging Face `imagefolder` dataset (`training_data/crops/*.jpg` + `metadata.jsonl`). The dataset can be used to evaluate or fine-tune a handwriting OCR model. `text` is the reviewer-confirmed name. `line_text` is the unverified full-line transcription.
+- It builds a lexicon that improves later reads straight away:
+  - Confirmed spellings and known misreadings are added to the Gemini prompt.
+  - A reading that reviewers consistently corrected (60% or more agreement) is auto-corrected and labelled in the UI.
+  - Similar confirmed names are offered as suggestions.
 
-Every result includes the actual crop sent to MED07. Check or redraw medicine crops opens a manual editor. Select or draw a larger region around the entire name, then read it again. Model output stays editable and requires explicit review before searching.
+`GET /api/prescriptions/feedback/stats` reports how many reviews and labeled crops exist. Set `CUREWISE_OCR_FEEDBACK=off` to disable collection. The data stays on the machine that runs the OCR server.
 
-## Runtime and limits
+## Patient flow and history
 
-The handoff's grayscale/autocontrast preprocessing and decoder start token 2 are preserved. CUDA is used when available, otherwise local CPU inference is supported. CPU generation uses KV caching for speed; parity with the original CUDA run has not been established. The local cold-start single generated-word check took about 34 seconds. Long prescriptions may take several minutes.
+Results show each line's crop, how it was written, a confidence badge, alternative readings, the decoded dosing, and whether the name exists in the CureWise medicine database. Search, AI chat, consultation and saving to the profile still require explicit confirmation of the name.
 
-Uploads are limited to 8 MB and 24 megapixels, EXIF-corrected and resized to a maximum of 1800 pixels before coordinates/cropping. Up to 20 medicine regions are processed. Images and predictions are not persisted. Crop coordinates refer to the resized, orientation-corrected image. Error responses never silently replace MED07 with Gemini.
+Each scan is saved for signed-in patients (role `user`) in the encrypted prescription history (`users/{uid}/prescriptionHistory`). The record keeps the summary, a small annotated thumbnail, the medicines, what the patient confirmed, and which follow-ups they took: searched, asked AI, pharmacy consult, saved. Medicine searches from any source go to `users/{uid}/searchHistory` with a count and a source (search page, prescription or history).
 
-The prior TrOCR-small experiment and direct-Gemini endpoints remain as inactive development code. The current UI calls /api/prescriptions/med07-read. Static Firebase hosting needs a separately deployed, authenticated backend; the current service binds only to localhost.
+Records are encrypted in the browser with AES-256-GCM and mirrored in localStorage, which also covers sandbox mode. Firestore rules allow access only to the owner. History appears below the reader and on the Profile page. A saved scan can be reopened with `/upload-prescription?scan=<id>`.
 
-## Verification
+## Limits
 
-Original model weights were extracted with a matching checksum. Backend checks cover crop expansion, neighboring rows, photo-edge warnings, malformed coordinates, second-pass correction, MED07-only output provenance and empty detections. Five frontend tests and a production build passed. Actual MED07 inference read a generated Paracetamol crop. These checks establish execution behavior, not independent handwriting accuracy. The bundled development metrics are not a new real-prescription benchmark.
+Gemini does the reading. The local stage only localizes lines, so a missed line costs a crop, not a wrong name. Readings of very poor handwriting can still be wrong, which is why every name needs confirmation. The verification below used a synthetic Segoe Script sheet, not real prescriptions, so it does not measure real-world handwriting accuracy.
 
-The running HTTP service was also tested end to end on a generated two-medicine image. Gemini performed the completeness pass; both expected text bounds were completely covered by the final crops. Raw MED07 predictions were Erythromycin ethylsuccinate and Paracetamol. The call took 20.4 seconds on CPU. This printed-text integration check does not certify handwritten accuracy or guarantee crop completeness on other images. See server/verification_med07.json.
+The older MED07 crop path ("Check or redraw medicine crops") still needs `opencv-python`, `easyocr`, `transformers` and the MED07 weights in `server/models`. None of these are present in the current `server/.venv`.

@@ -75,7 +75,12 @@ export default function MedicineCard({
           >
             {name}
           </h3>
-          {medicine?.isSynthetic ? (
+          {String(medicine?.id || "").startsWith("pksyn-") ? (
+            <span className="mt-2 inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-900">
+              Pakistan Formulary
+              {medicine?.price != null ? ` • PKR ${medicine.price}` : ""}
+            </span>
+          ) : medicine?.isSynthetic ? (
             <span className="mt-2 inline-flex rounded-full border border-violet-200 bg-violet-50 px-2.5 py-1 text-xs font-bold text-violet-900">
               Demo Data
             </span>

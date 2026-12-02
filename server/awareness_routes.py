@@ -62,3 +62,27 @@ def discard(conversation_id:str,request:Request):
     except RuntimeError:
         raise HTTPException(409,"Wait for the current answer before clearing.") from None
     return Response(status_code=204)
+
+
+class ExplainRequest(BaseModel):
+    model_config=ConfigDict(extra="forbid")
+    question:str=Field(min_length=2,max_length=1000)
+    medicine:str|None=Field(default=None,max_length=160)
+
+
+@router.post("/explain")
+def explain(body:ExplainRequest,request:Request):
+    from uuid import uuid4
+    from server.ocr_gemini_pipeline import explain_medicine_awareness
+
+    address=peer(request);rate_limit(address)
+    if not body.question.strip():raise HTTPException(422,"Enter a medicine-information question.")
+    result=explain_medicine_awareness(body.question.strip(),body.medicine)
+    return {
+        "conversation_id":str(uuid4()),
+        "status":result["status"],
+        "message":result["message"],
+        "medicine":result.get("medicine"),
+        "formula":result.get("formula"),
+        "sources":[],
+    }

@@ -1,0 +1,363 @@
+/**
+ * Extension of the synthetic Pakistani medicine database: commonly dispensed
+ * brands across vertigo/nausea, GI, cardiovascular, diabetes, respiratory/allergy,
+ * antibiotics, pain, mental health, thyroid, vitamins, skin and steroid classes.
+ *
+ * SYNTHETIC TEST DATA: brand/manufacturer pairings and PKR prices are
+ * illustrative for testing CureWise and must not be used as a price list or as
+ * prescribing information. Awareness text is general and not personal advice.
+ */
+
+// General awareness text, shared by every brand of the same formula.
+const FORMULA_INFO = {
+  Betahistine: {
+    uses: ["Vertigo and dizziness in Ménière's disease", "Tinnitus and balance problems linked to the inner ear"],
+    sideEffects: ["Mild stomach upset", "Headache"],
+    warnings: ["Use with caution if you have asthma or a history of stomach ulcers"],
+  },
+  Dimenhydrinate: {
+    uses: ["Motion sickness", "Nausea and dizziness"],
+    sideEffects: ["Drowsiness", "Dry mouth"],
+    warnings: ["Avoid driving if drowsy and avoid alcohol"],
+  },
+  Domperidone: {
+    uses: ["Nausea and vomiting", "Bloating and indigestion"],
+    sideEffects: ["Dry mouth", "Headache"],
+    warnings: ["Not suitable for some heart rhythm problems; used at the lowest dose for the shortest time"],
+  },
+  Ondansetron: {
+    uses: ["Nausea and vomiting after chemotherapy or surgery"],
+    sideEffects: ["Headache", "Constipation"],
+    warnings: ["Tell your doctor about any heart rhythm problems"],
+  },
+  Esomeprazole: {
+    uses: ["Acid reflux (GERD) and heartburn", "Stomach and duodenal ulcers"],
+    sideEffects: ["Headache", "Diarrhoea or constipation"],
+    warnings: ["Long-term use should be reviewed by a doctor"],
+  },
+  Pantoprazole: {
+    uses: ["Acid reflux (GERD) and heartburn", "Stomach ulcer healing and prevention"],
+    sideEffects: ["Headache", "Diarrhoea"],
+    warnings: ["Long-term use should be reviewed by a doctor"],
+  },
+  "Pantoprazole + Domperidone": {
+    uses: ["Acid reflux with nausea or bloating"],
+    sideEffects: ["Headache", "Dry mouth"],
+    warnings: ["The domperidone part is not suitable for some heart rhythm problems"],
+  },
+  Loperamide: {
+    uses: ["Short-term relief of acute diarrhoea"],
+    sideEffects: ["Constipation", "Abdominal cramps"],
+    warnings: ["Not for bloody diarrhoea or diarrhoea with fever; keep drinking fluids"],
+  },
+  "Oral Rehydration Salts": {
+    uses: ["Replacing fluids and salts lost through diarrhoea or vomiting"],
+    sideEffects: ["Vomiting if taken too quickly"],
+    warnings: ["Mix exactly as directed with clean drinking water"],
+  },
+  "Losartan Potassium": {
+    uses: ["High blood pressure", "Kidney protection in type 2 diabetes"],
+    sideEffects: ["Dizziness", "Raised blood potassium"],
+    warnings: ["Not for use in pregnancy"],
+  },
+  Valsartan: {
+    uses: ["High blood pressure", "Heart failure"],
+    sideEffects: ["Dizziness", "Raised blood potassium"],
+    warnings: ["Not for use in pregnancy"],
+  },
+  Bisoprolol: {
+    uses: ["High blood pressure", "Angina and heart failure"],
+    sideEffects: ["Tiredness", "Cold hands and feet"],
+    warnings: ["Do not stop suddenly; use with caution in asthma"],
+  },
+  Atenolol: {
+    uses: ["High blood pressure", "Angina"],
+    sideEffects: ["Tiredness", "Slow heartbeat"],
+    warnings: ["Do not stop suddenly; use with caution in asthma"],
+  },
+  Clopidogrel: {
+    uses: ["Preventing clots after a heart attack, stroke or stent"],
+    sideEffects: ["Bruising or bleeding", "Indigestion"],
+    warnings: ["Tell your dentist or surgeon before any procedure"],
+  },
+  Aspirin: {
+    uses: ["Preventing heart attack and stroke in people at risk (low dose)"],
+    sideEffects: ["Stomach irritation", "Easy bruising"],
+    warnings: ["Not for children under 16; use with caution with stomach ulcers"],
+  },
+  Rosuvastatin: {
+    uses: ["High cholesterol", "Lowering the risk of heart attack and stroke"],
+    sideEffects: ["Muscle aches", "Headache"],
+    warnings: ["Report unexplained muscle pain; not for use in pregnancy"],
+  },
+  Glimepiride: {
+    uses: ["Type 2 diabetes"],
+    sideEffects: ["Low blood sugar", "Weight gain"],
+    warnings: ["Usually taken with breakfast; learn the signs of low blood sugar"],
+  },
+  Sitagliptin: {
+    uses: ["Type 2 diabetes"],
+    sideEffects: ["Headache", "Common cold symptoms"],
+    warnings: ["Seek help for severe, persistent stomach pain"],
+  },
+  "Vildagliptin + Metformin": {
+    uses: ["Type 2 diabetes"],
+    sideEffects: ["Nausea", "Diarrhoea"],
+    warnings: ["Liver and kidney function should be monitored"],
+  },
+  Montelukast: {
+    uses: ["Preventing asthma symptoms", "Allergic rhinitis"],
+    sideEffects: ["Headache", "Stomach upset"],
+    warnings: ["Report mood or sleep changes; not for a sudden asthma attack"],
+  },
+  Fexofenadine: {
+    uses: ["Hay fever and allergic rhinitis", "Hives"],
+    sideEffects: ["Headache", "Drowsiness (uncommon)"],
+    warnings: ["Avoid taking at the same time as fruit juice or antacids"],
+  },
+  Levocetirizine: {
+    uses: ["Allergic rhinitis", "Hives and itching"],
+    sideEffects: ["Drowsiness", "Dry mouth"],
+    warnings: ["Avoid alcohol and take care when driving"],
+  },
+  Desloratadine: {
+    uses: ["Allergic rhinitis", "Hives"],
+    sideEffects: ["Headache", "Dry mouth"],
+    warnings: ["Usually non-drowsy, but check how it affects you first"],
+  },
+  Budesonide: {
+    uses: ["Long-term asthma control"],
+    sideEffects: ["Hoarse voice", "Oral thrush"],
+    warnings: ["Rinse your mouth after each use; not for a sudden attack"],
+  },
+  Ciprofloxacin: {
+    uses: ["Urinary, gut and some other bacterial infections"],
+    sideEffects: ["Nausea", "Diarrhoea"],
+    warnings: ["Report tendon pain; take apart from antacids, iron or dairy"],
+  },
+  Levofloxacin: {
+    uses: ["Chest, sinus and urinary bacterial infections"],
+    sideEffects: ["Nausea", "Headache"],
+    warnings: ["Report tendon pain; take apart from antacids"],
+  },
+  Cefixime: {
+    uses: ["Throat, ear, chest and urinary bacterial infections", "Typhoid fever"],
+    sideEffects: ["Diarrhoea", "Stomach pain"],
+    warnings: ["Tell your doctor about any penicillin or cephalosporin allergy"],
+  },
+  Clarithromycin: {
+    uses: ["Chest, throat and skin bacterial infections", "Part of H. pylori treatment"],
+    sideEffects: ["Taste changes", "Stomach upset"],
+    warnings: ["Interacts with many medicines; tell your pharmacist what you take"],
+  },
+  Doxycycline: {
+    uses: ["Chest and skin bacterial infections", "Acne"],
+    sideEffects: ["Sun sensitivity", "Stomach upset"],
+    warnings: ["Take upright with a full glass of water; not for children under 8 or in pregnancy"],
+  },
+  Amoxicillin: {
+    uses: ["Chest, ear, throat and urinary bacterial infections"],
+    sideEffects: ["Diarrhoea", "Rash"],
+    warnings: ["Not for people with a penicillin allergy"],
+  },
+  "Diclofenac Sodium": {
+    uses: ["Joint and muscle pain", "Inflammation"],
+    sideEffects: ["Stomach upset", "Heartburn"],
+    warnings: ["Take with food; use with caution with ulcers, heart or kidney disease"],
+  },
+  "Mefenamic Acid": {
+    uses: ["Period pain", "Mild to moderate pain"],
+    sideEffects: ["Stomach upset", "Diarrhoea"],
+    warnings: ["Take with food; use with caution with ulcers or asthma"],
+  },
+  "Ibuprofen + Pseudoephedrine": {
+    uses: ["Cold and flu with a blocked nose, fever and aches"],
+    sideEffects: ["Stomach upset", "Difficulty sleeping"],
+    warnings: ["Use with caution with high blood pressure or heart disease"],
+  },
+  Naproxen: {
+    uses: ["Arthritis pain", "Period pain"],
+    sideEffects: ["Stomach upset", "Heartburn"],
+    warnings: ["Take with food; use with caution with ulcers"],
+  },
+  Tramadol: {
+    uses: ["Moderate to severe pain"],
+    sideEffects: ["Nausea", "Dizziness and drowsiness"],
+    warnings: ["Can be habit-forming; avoid alcohol; prescription only"],
+  },
+  Zolpidem: {
+    uses: ["Short-term treatment of insomnia"],
+    sideEffects: ["Next-day drowsiness", "Dizziness"],
+    warnings: ["Habit-forming; take only right before bed; prescription only"],
+  },
+  Alprazolam: {
+    uses: ["Anxiety and panic disorder"],
+    sideEffects: ["Drowsiness", "Dizziness"],
+    warnings: ["Habit-forming; do not stop suddenly; prescription only"],
+  },
+  Escitalopram: {
+    uses: ["Depression", "Anxiety disorders"],
+    sideEffects: ["Nausea", "Sleep changes"],
+    warnings: ["Takes 2–4 weeks to work; do not stop suddenly"],
+  },
+  Levothyroxine: {
+    uses: ["Underactive thyroid (hypothyroidism)"],
+    sideEffects: ["Palpitations or sweating if the dose is too high"],
+    warnings: ["Take on an empty stomach, apart from calcium or iron supplements"],
+  },
+  "Multivitamin with Zinc": {
+    uses: ["Vitamin and mineral supplementation"],
+    sideEffects: ["Mild stomach upset"],
+    warnings: ["Do not exceed the recommended dose"],
+  },
+  "Iron + Folic Acid + Vitamin B12": {
+    uses: ["Iron-deficiency anaemia", "Supplementation in pregnancy"],
+    sideEffects: ["Dark stools", "Constipation"],
+    warnings: ["Keep out of reach of children; iron overdose is dangerous"],
+  },
+  Fluconazole: {
+    uses: ["Vaginal thrush", "Other fungal infections"],
+    sideEffects: ["Headache", "Stomach upset"],
+    warnings: ["Interacts with some medicines; tell your pharmacist what you take"],
+  },
+  Clotrimazole: {
+    uses: ["Fungal skin infections such as ringworm and athlete's foot"],
+    sideEffects: ["Mild skin irritation"],
+    warnings: ["For external use; continue for the full course"],
+  },
+  "Polymyxin B + Bacitracin": {
+    uses: ["Minor skin cuts, burns and infections"],
+    sideEffects: ["Skin irritation"],
+    warnings: ["For external use only"],
+  },
+  Prednisolone: {
+    uses: ["Inflammation, allergies and asthma flare-ups"],
+    sideEffects: ["Increased appetite", "Mood changes"],
+    warnings: ["Do not stop suddenly after long use; follow the prescribed taper"],
+  },
+  Dexamethasone: {
+    uses: ["Severe inflammation and allergic conditions"],
+    sideEffects: ["Raised blood sugar", "Mood changes"],
+    warnings: ["Do not stop suddenly after long use"],
+  },
+  Paracetamol: {
+    uses: ["Fever", "Mild to moderate pain"],
+    sideEffects: ["Rare skin rash"],
+    warnings: ["Use the dosing device provided; do not combine with other paracetamol products"],
+  },
+  Ibuprofen: {
+    uses: ["Fever", "Pain and inflammation"],
+    sideEffects: ["Stomach upset"],
+    warnings: ["Give with food; use with caution in asthma"],
+  },
+};
+
+// [slug, brand, strength, dosageForm, generic, manufacturer, therapeuticClass, OTC|Rx, PKR price, habitForming]
+const ROWS = [
+  ["vertin-16", "Vertin", "16mg", "Tablet", "Betahistine", "Abbott Pakistan", "Antivertigo", "Rx", 320],
+  ["vertin-8", "Vertin", "8mg", "Tablet", "Betahistine", "Abbott Pakistan", "Antivertigo", "Rx", 210],
+  ["betaserc-16", "Betaserc", "16mg", "Tablet", "Betahistine", "Viatris Pakistan", "Antivertigo", "Rx", 395],
+  ["vertigon-16", "Vertigon", "16mg", "Tablet", "Betahistine", "Getz Pharma", "Antivertigo", "Rx", 260],
+  ["gravinate-50", "Gravinate", "50mg", "Tablet", "Dimenhydrinate", "Searle Pakistan", "Antiemetic", "OTC", 60],
+  ["motilium-10", "Motilium", "10mg", "Tablet", "Domperidone", "Janssen / AGP", "Antiemetic & Prokinetic", "Rx", 180],
+  ["domel-10", "Domel", "10mg", "Tablet", "Domperidone", "Getz Pharma", "Antiemetic & Prokinetic", "Rx", 120],
+  ["peridon-10", "Peridon", "10mg", "Tablet", "Domperidone", "Hilton Pharma", "Antiemetic & Prokinetic", "Rx", 95],
+  ["onset-4", "Onset", "4mg", "Tablet", "Ondansetron", "Barrett Hodgson Pakistan", "Antiemetic", "Rx", 260],
+  ["zofran-4", "Zofran", "4mg", "Tablet", "Ondansetron", "Novartis Pakistan", "Antiemetic", "Rx", 450],
+  ["nexum-40", "Nexum", "40mg", "Capsule", "Esomeprazole", "Getz Pharma", "Proton Pump Inhibitor", "Rx", 520],
+  ["esso-40", "Esso", "40mg", "Capsule", "Esomeprazole", "Hilton Pharma", "Proton Pump Inhibitor", "Rx", 420],
+  ["nexium-40", "Nexium", "40mg", "Capsule", "Esomeprazole", "AstraZeneca Pakistan", "Proton Pump Inhibitor", "Rx", 780],
+  ["pantra-40", "Pantra", "40mg", "Tablet", "Pantoprazole", "Ferozsons Laboratories", "Proton Pump Inhibitor", "Rx", 380],
+  ["zopent-40", "Zopent", "40mg", "Tablet", "Pantoprazole", "Highnoon Laboratories", "Proton Pump Inhibitor", "Rx", 340],
+  ["pantra-d", "Pantra-D", "40mg/30mg", "Capsule", "Pantoprazole + Domperidone", "Ferozsons Laboratories", "Proton Pump Inhibitor & Prokinetic", "Rx", 460],
+  ["imodium-2", "Imodium", "2mg", "Capsule", "Loperamide", "Janssen / AGP", "Antidiarrhoeal", "OTC", 95],
+  ["peditral-ors", "Peditral ORS", "", "Sachet", "Oral Rehydration Salts", "Searle Pakistan", "Oral Rehydration", "OTC", 30],
+  ["ors-plus", "ORS Plus", "", "Sachet", "Oral Rehydration Salts", "Hilton Pharma", "Oral Rehydration", "OTC", 25],
+  ["cozaar-50", "Cozaar", "50mg", "Tablet", "Losartan Potassium", "OBS Pakistan (MSD licence)", "Antihypertensive (ARB)", "Rx", 410],
+  ["losartec-50", "Losartec", "50mg", "Tablet", "Losartan Potassium", "Getz Pharma", "Antihypertensive (ARB)", "Rx", 260],
+  ["diovan-80", "Diovan", "80mg", "Tablet", "Valsartan", "Novartis Pakistan", "Antihypertensive (ARB)", "Rx", 680],
+  ["valtec-80", "Valtec", "80mg", "Tablet", "Valsartan", "Hilton Pharma", "Antihypertensive (ARB)", "Rx", 420],
+  ["concor-5", "Concor", "5mg", "Tablet", "Bisoprolol", "Merck Pakistan", "Beta Blocker", "Rx", 330],
+  ["biscor-5", "Biscor", "5mg", "Tablet", "Bisoprolol", "Hilton Pharma", "Beta Blocker", "Rx", 240],
+  ["tenormin-50", "Tenormin", "50mg", "Tablet", "Atenolol", "ICI Pakistan", "Beta Blocker", "Rx", 150],
+  ["lowplat-75", "Lowplat", "75mg", "Tablet", "Clopidogrel", "Hilton Pharma", "Antiplatelet", "Rx", 390],
+  ["plavix-75", "Plavix", "75mg", "Tablet", "Clopidogrel", "Sanofi Pakistan", "Antiplatelet", "Rx", 1250],
+  ["loprin-75", "Loprin", "75mg", "Tablet", "Aspirin", "Highnoon Laboratories", "Antiplatelet", "OTC", 45],
+  ["ascard-75", "Ascard", "75mg", "Tablet", "Aspirin", "Atco Laboratories", "Antiplatelet", "OTC", 40],
+  ["rovista-10", "Rovista", "10mg", "Tablet", "Rosuvastatin", "Getz Pharma", "Lipid-Lowering (Statin)", "Rx", 410],
+  ["rosuvas-10", "Rosuvas", "10mg", "Tablet", "Rosuvastatin", "Ferozsons Laboratories", "Lipid-Lowering (Statin)", "Rx", 350],
+  ["crestor-10", "Crestor", "10mg", "Tablet", "Rosuvastatin", "AstraZeneca Pakistan", "Lipid-Lowering (Statin)", "Rx", 890],
+  ["amaryl-2", "Amaryl", "2mg", "Tablet", "Glimepiride", "Sanofi Pakistan", "Antidiabetic (Sulfonylurea)", "Rx", 360],
+  ["getryl-2", "Getryl", "2mg", "Tablet", "Glimepiride", "Getz Pharma", "Antidiabetic (Sulfonylurea)", "Rx", 260],
+  ["januvia-100", "Januvia", "100mg", "Tablet", "Sitagliptin", "MSD Pakistan", "Antidiabetic (DPP-4 inhibitor)", "Rx", 2400],
+  ["zita-100", "Zita", "100mg", "Tablet", "Sitagliptin", "Getz Pharma", "Antidiabetic (DPP-4 inhibitor)", "Rx", 1450],
+  ["galvusmet-50-500", "Galvus Met", "50mg/500mg", "Tablet", "Vildagliptin + Metformin", "Novartis Pakistan", "Antidiabetic (Combination)", "Rx", 1100],
+  ["vildos-met-50-500", "Vildos Met", "50mg/500mg", "Tablet", "Vildagliptin + Metformin", "Hilton Pharma", "Antidiabetic (Combination)", "Rx", 720],
+  ["montiget-10", "Montiget", "10mg", "Tablet", "Montelukast", "Getz Pharma", "Leukotriene Antagonist", "Rx", 520],
+  ["singulair-10", "Singulair", "10mg", "Tablet", "Montelukast", "MSD Pakistan", "Leukotriene Antagonist", "Rx", 780],
+  ["telfast-120", "Telfast", "120mg", "Tablet", "Fexofenadine", "Sanofi Pakistan", "Antihistamine", "OTC", 420],
+  ["fexet-120", "Fexet", "120mg", "Tablet", "Fexofenadine", "Martin Dow", "Antihistamine", "OTC", 280],
+  ["xyzal-5", "Xyzal", "5mg", "Tablet", "Levocetirizine", "GSK Pakistan", "Antihistamine", "OTC", 300],
+  ["levocet-5", "Levocet", "5mg", "Tablet", "Levocetirizine", "Highnoon Laboratories", "Antihistamine", "OTC", 190],
+  ["aerius-5", "Aerius", "5mg", "Tablet", "Desloratadine", "MSD Pakistan", "Antihistamine", "OTC", 520],
+  ["pulmicort-200", "Pulmicort", "200mcg", "Inhaler", "Budesonide", "AstraZeneca Pakistan", "Inhaled Corticosteroid", "Rx", 1250],
+  ["budecort-200", "Budecort", "200mcg", "Inhaler", "Budesonide", "Getz Pharma", "Inhaled Corticosteroid", "Rx", 890],
+  ["ciproxin-500", "Ciproxin", "500mg", "Tablet", "Ciprofloxacin", "Bayer Pakistan", "Fluoroquinolone Antibiotic", "Rx", 520],
+  ["novidat-500", "Novidat", "500mg", "Tablet", "Ciprofloxacin", "Sami Pharmaceuticals", "Fluoroquinolone Antibiotic", "Rx", 300],
+  ["leflox-500", "Leflox", "500mg", "Tablet", "Levofloxacin", "Getz Pharma", "Fluoroquinolone Antibiotic", "Rx", 450],
+  ["tavanic-500", "Tavanic", "500mg", "Tablet", "Levofloxacin", "Sanofi Pakistan", "Fluoroquinolone Antibiotic", "Rx", 690],
+  ["cefspan-400", "Cefspan", "400mg", "Capsule", "Cefixime", "Barrett Hodgson Pakistan", "Cephalosporin Antibiotic", "Rx", 520],
+  ["caricef-400", "Caricef", "400mg", "Capsule", "Cefixime", "Sami Pharmaceuticals", "Cephalosporin Antibiotic", "Rx", 480],
+  ["klaricid-500", "Klaricid", "500mg", "Tablet", "Clarithromycin", "Abbott Pakistan", "Macrolide Antibiotic", "Rx", 1100],
+  ["claritek-500", "Claritek", "500mg", "Tablet", "Clarithromycin", "Getz Pharma", "Macrolide Antibiotic", "Rx", 780],
+  ["vibramycin-100", "Vibramycin", "100mg", "Capsule", "Doxycycline", "Pfizer Pakistan", "Tetracycline Antibiotic", "Rx", 300],
+  ["amoxil-500", "Amoxil", "500mg", "Capsule", "Amoxicillin", "GSK Pakistan", "Penicillin Antibiotic", "Rx", 260],
+  ["amoxil-250-susp", "Amoxil", "250mg/5ml", "Suspension", "Amoxicillin", "GSK Pakistan", "Penicillin Antibiotic", "Rx", 180],
+  ["voltral-50", "Voltral", "50mg", "Tablet", "Diclofenac Sodium", "Novartis Pakistan", "NSAID Analgesic", "Rx", 120],
+  ["dicloran-50", "Dicloran", "50mg", "Tablet", "Diclofenac Sodium", "Sami Pharmaceuticals", "NSAID Analgesic", "Rx", 90],
+  ["ponstan-500", "Ponstan", "500mg", "Tablet", "Mefenamic Acid", "Pfizer Pakistan", "NSAID Analgesic", "OTC", 160],
+  ["mefnac-500", "Mefnac", "500mg", "Tablet", "Mefenamic Acid", "Hilton Pharma", "NSAID Analgesic", "OTC", 110],
+  ["arinac", "Arinac", "200mg/30mg", "Tablet", "Ibuprofen + Pseudoephedrine", "Abbott Pakistan", "Cold & Flu", "OTC", 140],
+  ["naprosyn-500", "Naprosyn", "500mg", "Tablet", "Naproxen", "Abbott Pakistan", "NSAID Analgesic", "Rx", 260],
+  ["tramal-50", "Tramal", "50mg", "Capsule", "Tramadol", "Searle Pakistan", "Opioid Analgesic", "Rx", 260, true],
+  ["calpol-120-syp", "Calpol", "120mg/5ml", "Syrup", "Paracetamol", "GSK Pakistan", "Analgesic & Antipyretic", "OTC", 120],
+  ["panadol-120-syp", "Panadol", "120mg/5ml", "Syrup", "Paracetamol", "Haleon / GSK Pakistan", "Analgesic & Antipyretic", "OTC", 130],
+  ["brufen-100-susp", "Brufen", "100mg/5ml", "Suspension", "Ibuprofen", "Abbott Pakistan", "NSAID Analgesic", "OTC", 140],
+  ["zolfresh-10", "Zolfresh", "10mg", "Tablet", "Zolpidem", "Abbott Pakistan", "Sedative-Hypnotic", "Rx", 260, true],
+  ["xanax-0-5", "Xanax", "0.5mg", "Tablet", "Alprazolam", "Pfizer Pakistan", "Anxiolytic (Benzodiazepine)", "Rx", 180, true],
+  ["cipralex-10", "Cipralex", "10mg", "Tablet", "Escitalopram", "Lundbeck Pakistan", "Antidepressant (SSRI)", "Rx", 650],
+  ["citanew-10", "Citanew", "10mg", "Tablet", "Escitalopram", "Getz Pharma", "Antidepressant (SSRI)", "Rx", 380],
+  ["thyroxine-50", "Thyroxine", "50mcg", "Tablet", "Levothyroxine", "GSK Pakistan", "Thyroid Hormone", "Rx", 90],
+  ["euthyrox-50", "Euthyrox", "50mcg", "Tablet", "Levothyroxine", "Merck Pakistan", "Thyroid Hormone", "Rx", 150],
+  ["surbex-z", "Surbex-Z", "", "Tablet", "Multivitamin with Zinc", "Abbott Pakistan", "Vitamins & Minerals", "OTC", 300],
+  ["sangobion", "Sangobion", "", "Capsule", "Iron + Folic Acid + Vitamin B12", "Merck Pakistan", "Vitamins & Minerals", "OTC", 350],
+  ["diflucan-150", "Diflucan", "150mg", "Capsule", "Fluconazole", "Pfizer Pakistan", "Antifungal", "Rx", 400],
+  ["flucazol-150", "Flucazol", "150mg", "Capsule", "Fluconazole", "Getz Pharma", "Antifungal", "Rx", 250],
+  ["canesten-1", "Canesten", "1%", "Cream", "Clotrimazole", "Bayer Pakistan", "Topical Antifungal", "OTC", 210],
+  ["polyfax", "Polyfax", "", "Ointment", "Polymyxin B + Bacitracin", "GSK Pakistan", "Topical Antibiotic", "OTC", 160],
+  ["deltacortril-5", "Deltacortril", "5mg", "Tablet", "Prednisolone", "Pfizer Pakistan", "Corticosteroid", "Rx", 80],
+  ["decadron-0-5", "Decadron", "0.5mg", "Tablet", "Dexamethasone", "OBS Pakistan", "Corticosteroid", "Rx", 40],
+];
+
+export const ADDITIONAL_RAW_MEDICINES = ROWS.map(
+  ([slug, brand, strength, form, generic, manufacturer, therapeuticClass, rx, price, habitForming = false]) => {
+    const info = FORMULA_INFO[generic] || { uses: [], sideEffects: [], warnings: [] };
+    return {
+      id: `pksyn-${slug}`,
+      name: [brand, strength, form].filter(Boolean).join(" "),
+      brandName: brand,
+      genericName: generic,
+      strengthText: strength,
+      dosageForm: form,
+      manufacturerName: manufacturer,
+      therapeuticClass,
+      prescriptionRequired: rx,
+      habitForming,
+      price,
+      uses: info.uses,
+      sideEffects: info.sideEffects,
+      warnings: info.warnings,
+      alternativeMedicineIds: [],
+    };
+  },
+);

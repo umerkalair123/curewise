@@ -22,6 +22,9 @@ import { getMedicineById } from "./medicineRepository.js";
 const firestoreInLimit = 30;
 
 function isVisibleAlternative(candidate) {
+    if (candidate && String(candidate.id || "").startsWith("pksyn-")) {
+        return true;
+    }
     const showSynthetic =
         String(
             import.meta.env.VITE_SHOW_SYNTHETIC_MEDICINES).toLowerCase() ===

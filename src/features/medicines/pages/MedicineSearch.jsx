@@ -1,26 +1,59 @@
-import { Pill, Search } from "lucide-react";
-import { useEffect, useState } from "react";
+import {
+  Bot,
+  CheckCircle2,
+  Clock,
+  History,
+  Lock,
+  MessageSquare,
+  Pill,
+  Search,
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { useOptionalAuth } from "@/features/auth/context/AuthContext.jsx";
 import AlternativesSection from "@/features/medicines/components/AlternativesSection.jsx";
-import MedicineCard from "@/features/medicines/components/MedicineCard.jsx";
 import MedicalDisclaimer from "@/features/medicines/components/MedicalDisclaimer.jsx";
+import MedicineAvailabilityPanel from "@/features/medicines/components/MedicineAvailabilityPanel.jsx";
+import MedicineCard from "@/features/medicines/components/MedicineCard.jsx";
 import MedicineDetailsDialog from "@/features/medicines/components/MedicineDetailsDialog.jsx";
+import {
+  DISPLAY_NOT_AVAILABLE,
+  getFormattedDosageForm,
+  getFormattedMedicineName,
+  getGenericOrIngredient,
+} from "@/features/medicines/domain/medicineFormatters.js";
+import { normalizeMedicineName } from "@/features/medicines/domain/medicineNormalization.js";
+import useMedicineAlternatives from "@/features/medicines/hooks/useMedicineAlternatives.js";
+import useMedicineSearch from "@/features/medicines/hooks/useMedicineSearch.js";
+import useMedicineSuggestions from "@/features/medicines/hooks/useMedicineSuggestions.js";
+import {
+  canKeepPrivateHistory,
+  getSearchHistory,
+  recordMedicineSearch,
+} from "@/features/patient/services/prescriptionHistoryService.js";
+import { saveEncryptedMedicineRecord } from "@/features/patient/services/userMedicineHistoryService.js";
 import Button from "@/shared/components/ui/Button.jsx";
 import EmptyState from "@/shared/components/ui/EmptyState.jsx";
 import ErrorMessage from "@/shared/components/ui/ErrorMessage.jsx";
 import LoadingSkeleton from "@/shared/components/ui/LoadingSkeleton.jsx";
 import PageHeader from "@/shared/components/ui/PageHeader.jsx";
 import SearchInput from "@/shared/components/ui/SearchInput.jsx";
-import useMedicineAlternatives from "@/features/medicines/hooks/useMedicineAlternatives.js";
-import useMedicineSearch from "@/features/medicines/hooks/useMedicineSearch.js";
-import useMedicineSuggestions from "@/features/medicines/hooks/useMedicineSuggestions.js";
-import { getFormattedMedicineName } from "@/features/medicines/domain/medicineFormatters.js";
-import { normalizeMedicineName } from "@/features/medicines/domain/medicineNormalization.js";
+import { useOptionalToast } from "@/shared/context/ToastContext.jsx";
 
 export default function MedicineSearch() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const auth = useOptionalAuth();
+  const { showToast } = useOptionalToast();
+  const currentUser = auth?.currentUser || null;
+  const role = auth?.role || auth?.userProfile?.role || "user";
+
   const urlQuery = searchParams.get("q") || "";
+  const searchSource = searchParams.get("from") || "search";
+  const sourceScanId = searchParams.get("scan");
+  const keepHistory = canKeepPrivateHistory(currentUser, role);
+  const recordedSearchRef = useRef("");
+  const [recentSearches, setRecentSearches] = useState([]);
   const initialQuery = urlQuery;
   const [query, setQuery] = useState(initialQuery);
   const [detailsMedicine, setDetailsMedicine] = useState(null);
@@ -59,6 +92,33 @@ export default function MedicineSearch() {
     runSearch(urlQuery);
   }, [clearSuggestions, resetSearch, runSearch, urlQuery]);
 
+  // Private, encrypted search history (which medicines were searched and from where).
+  useEffect(() => {
+    const term = urlQuery.trim();
+    if (!keepHistory || !term) return;
+    const key = `${term.toLowerCase()}|${searchSource}`;
+    if (recordedSearchRef.current === key) return;
+    recordedSearchRef.current = key;
+    recordMedicineSearch(currentUser, {
+      term,
+      source: searchSource,
+      scanId: sourceScanId,
+    }).catch(() => {});
+  }, [currentUser, keepHistory, searchSource, sourceScanId, urlQuery]);
+
+  useEffect(() => {
+    if (!keepHistory || urlQuery.trim()) return undefined;
+    let active = true;
+    getSearchHistory(currentUser)
+      .then((list) => {
+        if (active) setRecentSearches(list.slice(0, 8));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [currentUser, keepHistory, urlQuery]);
+
   const submitSearch = () => {
     const term = query.trim();
     if (!term) {
@@ -93,16 +153,71 @@ export default function MedicineSearch() {
     setDetailsIsAlternative(isAlternative);
   };
 
+  const handleSaveMedicineDeclaration = async (medicine, declaration) => {
+    if (!currentUser?.uid) {
+      showToast("Sign in to save encrypted medicine records.", "error");
+      return;
+    }
+    const medName = getFormattedMedicineName(medicine);
+    const rawFormula = getGenericOrIngredient(medicine);
+    const formula = rawFormula === DISPLAY_NOT_AVAILABLE ? "" : rawFormula;
+    const rawForm = getFormattedDosageForm(medicine);
+    const dosageForm = rawForm === DISPLAY_NOT_AVAILABLE ? "Tablet" : rawForm;
+
+    try {
+      await saveEncryptedMedicineRecord(currentUser, {
+        medicineName: medName,
+        brandName: medName,
+        genericFormula: formula,
+        dosageForm,
+        declaration,
+        source: "search",
+      });
+      const statusText =
+        declaration === "taking"
+          ? "Being Taken"
+          : declaration === "in_progress"
+            ? "Still in Progress"
+            : "Just Searching";
+      showToast(
+        `Recorded "${medName}" as ${statusText} in your encrypted profile history.`,
+        "success",
+      );
+    } catch (err) {
+      showToast(err?.message || "Could not save encrypted record.", "error");
+    }
+  };
+
   const alternativeIds = new Set(alternatives.map((medicine) => medicine.id));
   const otherMatches = medicines
     .slice(1)
     .filter((medicine) => !alternativeIds.has(medicine.id));
 
+  const selectedName = selectedMedicine
+    ? getFormattedMedicineName(selectedMedicine)
+    : "";
+  const selectedRawFormula = selectedMedicine
+    ? getGenericOrIngredient(selectedMedicine)
+    : "";
+  const selectedFormula =
+    selectedRawFormula === DISPLAY_NOT_AVAILABLE ? "" : selectedRawFormula;
+  const selectedStrength = selectedMedicine
+    ? String(selectedMedicine.strengthText || selectedMedicine.strength || "")
+    : "";
+  const availabilityFormula = [
+    selectedFormula,
+    selectedStrength && !selectedFormula.includes(selectedStrength)
+      ? selectedStrength
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return (
     <>
       <PageHeader
-        description="Search by brand, generic name, or active ingredient to review medicine information and possible alternatives."
-        title="Medicine Search"
+        description="Search by brand, generic name, or active formula to review medicine awareness, record brands you are taking in your encrypted history, or opt for a Pharmacist Consultation."
+        title="Medicine & Formula Search"
       />
 
       <div className="app-card p-5 sm:p-6">
@@ -166,6 +281,31 @@ export default function MedicineSearch() {
           />
         ) : null}
 
+        {status === "idle" && recentSearches.length ? (
+          <div className="mt-5 rounded-2xl border border-slate-200 bg-white p-4">
+            <p className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-muted">
+              <History className="h-4 w-4" />
+              Your recent searches
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {recentSearches.map((entry) => (
+                <button
+                  key={entry.id}
+                  type="button"
+                  onClick={() =>
+                    navigate(
+                      `/search-medicine?q=${encodeURIComponent(entry.term)}&from=history`,
+                    )
+                  }
+                  className="rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-bold text-brand-800 hover:bg-brand-100"
+                >
+                  {entry.term}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
         {status === "loading" ? <LoadingSkeleton count={3} /> : null}
 
         {status === "error" ? (
@@ -201,6 +341,101 @@ export default function MedicineSearch() {
                 onViewDetails={(medicine) => openDetails(medicine, false)}
                 variant="selected"
               />
+
+              {role !== "distributor" ? (
+                <MedicineAvailabilityPanel
+                  medicineName={selectedMedicine.name || selectedName}
+                  genericFormula={availabilityFormula}
+                  currentUser={currentUser}
+                  userProfile={auth?.userProfile}
+                  canConsult={role === "user"}
+                />
+              ) : null}
+
+              {/* User Connection & Encrypted History Bar */}
+              {role !== "distributor" && (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-200 bg-brand-50/70 p-4">
+                  <div className="text-xs text-ink">
+                    <span className="font-extrabold">Next Steps:</span> Ask
+                    CureWise AI, opt for a Pharmacist Consultation, or record
+                    this brand privately (AES-256-GCM + SHA-256) in your
+                    history.
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        navigate(
+                          `/pharmacy-consultation?medicine=${encodeURIComponent(
+                            selectedName,
+                          )}&formula=${encodeURIComponent(selectedFormula)}`,
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-brand-700"
+                    >
+                      <MessageSquare className="h-3.5 w-3.5" />
+                      Opt for Pharmacy Consultation
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        navigate(
+                          `/ai-assistant?medicine=${encodeURIComponent(
+                            selectedName,
+                          )}&formula=${encodeURIComponent(selectedFormula)}`,
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-white px-3.5 py-2 text-xs font-bold text-brand-800 hover:bg-brand-100"
+                    >
+                      <Bot className="h-3.5 w-3.5" />
+                      Ask AI Assistant
+                    </button>
+                    {role === "user" && currentUser?.uid ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleSaveMedicineDeclaration(
+                              selectedMedicine,
+                              "taking",
+                            )
+                          }
+                          className="inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Record: Being Taken
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleSaveMedicineDeclaration(
+                              selectedMedicine,
+                              "in_progress",
+                            )
+                          }
+                          className="inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-bold text-sky-900 hover:bg-sky-100"
+                        >
+                          <Clock className="h-3.5 w-3.5" />
+                          Still in Progress
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleSaveMedicineDeclaration(
+                              selectedMedicine,
+                              "searching",
+                            )
+                          }
+                          className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100"
+                        >
+                          <Lock className="h-3.5 w-3.5" />
+                          Just Searching
+                        </button>
+                      </>
+                    ) : null}
+                  </div>
+                </div>
+              )}
             </section>
 
             <AlternativesSection

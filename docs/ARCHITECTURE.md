@@ -13,7 +13,7 @@
 - `src/features/auth/` — Account context, signup, login, email verification (`VerifyEmail.jsx`), and password reset.
 - `src/features/medicines/` — Medicine domain formatters/normalizers, Firestore repositories, search, details, alternatives, and OCR client service.
 - `src/features/patient/` — Patient dashboard, prescription upload, WebRTC camera modal (`CameraCaptureModal.jsx`), crop reader (`MedicineCropReader.jsx`), AI awareness assistant, notifications, and profile.
-- `src/features/exchange/` — 3-column B2B Pharmacy Exchange (`BranchListPanel`, real-time branch chat, `CatalogueColumn`) and Supplier Catalogue.
+- `src/features/exchange/` — pharmacy Stock & Shortages (own-catalogue alerts, same-formula sourcing), Distributor Requests and Supplier Catalogue. Pharmacy-to-pharmacy exchange was removed (stock moves only through licensed distributors).
 - `src/features/admin/` — Admin dashboard, medicine management, pharmacy DRAP verification, procurement requests, user management, reports, and settings.
 - `src/shared/` — Reusable UI primitives, layouts, constants, hooks, and validation utilities.
 - `server/` — Active FastAPI OCR & awareness backend (`server/tests/` holds backend unit & smoke tests; `server/models/` holds `TROCR-MED-07` and `easyocr`).

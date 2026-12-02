@@ -7,7 +7,7 @@ export async function extractPrescription(file, signal) {
   );
   let response;
   try {
-    response = await fetch(`${base}/api/prescriptions/med07-read`, {
+    response = await fetch(`${base}/api/prescriptions/ocr-gemini-read`, {
       method: "POST",
       body,
       signal,

@@ -11,6 +11,11 @@ export default defineConfig({
         timeout: 60000,
         proxyTimeout: 60000,
       },
+      "/api/insights": {
+        target: "http://127.0.0.1:8000",
+        timeout: 60000,
+        proxyTimeout: 60000,
+      },
       "/api/prescriptions": {
         target: "http://127.0.0.1:8000",
         timeout: 600000,

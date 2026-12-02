@@ -7,22 +7,31 @@ import {
   useState,
 } from "react";
 import {
+  getUserProfile,
   loginUser,
   logoutUser,
-  resendVerificationEmail,
   resetUserPassword,
   signupUser,
-  watchAuthState,
-  getUserProfile,
   updateUserProfile,
+  watchAuthState,
 } from "../services/authService.js";
+import {
+  activateSandboxRole,
+  clearSandboxSession,
+  getStoredSandboxSession,
+  matchSandboxCredentials,
+  updateStoredSandboxProfile,
+} from "../services/sandboxDemoService.js";
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [currentUser, setCurrentUser] = useState(null);
-  const [userProfile, setUserProfile] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const initialSandbox = getStoredSandboxSession();
+  const [currentUser, setCurrentUser] = useState(initialSandbox?.user || null);
+  const [userProfile, setUserProfile] = useState(
+    initialSandbox?.profile || null,
+  );
+  const [loading, setLoading] = useState(!initialSandbox);
   const [profileError, setProfileError] = useState("");
 
   const refreshUserProfile = useCallback(
@@ -30,6 +39,13 @@ export function AuthProvider({ children }) {
       if (!user) {
         setUserProfile(null);
         return null;
+      }
+      if (user.isSandbox) {
+        const stored = getStoredSandboxSession();
+        const prof = stored?.profile || userProfile;
+        setUserProfile(prof);
+        setProfileError("");
+        return prof;
       }
 
       try {
@@ -46,13 +62,20 @@ export function AuthProvider({ children }) {
         return null;
       }
     },
-    [currentUser],
+    [currentUser, userProfile],
   );
 
   const saveUserProfile = useCallback(
     async (profile) => {
       if (!currentUser) {
         throw new Error("You must be signed in to update your profile.");
+      }
+      if (currentUser.isSandbox) {
+        const updated = updateStoredSandboxProfile(profile);
+        if (updated) {
+          setUserProfile(updated);
+          return updated;
+        }
       }
 
       const savedProfile = await updateUserProfile(currentUser, profile);
@@ -65,12 +88,58 @@ export function AuthProvider({ children }) {
     [currentUser],
   );
 
+  const loginSandbox = useCallback(async (roleKey = "user") => {
+    const session = await activateSandboxRole(roleKey);
+    setCurrentUser(session.user);
+    setUserProfile(session.profile);
+    setProfileError("");
+    setLoading(false);
+    return session;
+  }, []);
+
+  const handleLogin = useCallback(
+    async (email, password) => {
+      const sandboxMatch = matchSandboxCredentials(email, password);
+      if (sandboxMatch) {
+        const session = await loginSandbox(sandboxMatch.key);
+        return session.user;
+      }
+      clearSandboxSession();
+      return loginUser(email, password);
+    },
+    [loginSandbox],
+  );
+
+  const handleLogout = useCallback(async () => {
+    const wasSandbox = Boolean(
+      currentUser?.isSandbox || getStoredSandboxSession(),
+    );
+    clearSandboxSession();
+    if (wasSandbox) {
+      setCurrentUser(null);
+      setUserProfile(null);
+      setProfileError("");
+      return;
+    }
+    await logoutUser();
+  }, [currentUser?.isSandbox]);
+
   useEffect(() => {
     let active = true;
 
     const unsubscribe = watchAuthState((user) => {
       void (async () => {
         if (!active) {
+          return;
+        }
+
+        // Keep active Sandbox session unless a real Firebase user signed in
+        const activeSandbox = getStoredSandboxSession();
+        if (!user && activeSandbox) {
+          setCurrentUser(activeSandbox.user);
+          setUserProfile(activeSandbox.profile);
+          setProfileError("");
+          setLoading(false);
           return;
         }
 
@@ -109,12 +178,13 @@ export function AuthProvider({ children }) {
       currentUser,
       userProfile,
       role: userProfile?.role || null,
+      isSandbox: Boolean(currentUser?.isSandbox),
       loading,
       profileError,
       signup: signupUser,
-      login: loginUser,
-      logout: logoutUser,
-      resendVerificationEmail,
+      login: handleLogin,
+      loginSandbox,
+      logout: handleLogout,
       resetPassword: resetUserPassword,
       refreshUserProfile,
       saveUserProfile,
@@ -124,6 +194,9 @@ export function AuthProvider({ children }) {
       userProfile,
       loading,
       profileError,
+      handleLogin,
+      loginSandbox,
+      handleLogout,
       refreshUserProfile,
       saveUserProfile,
     ],
@@ -138,4 +211,8 @@ export function useAuth() {
     throw new Error("useAuth must be used inside AuthProvider");
   }
   return context;
+}
+
+export function useOptionalAuth() {
+  return useContext(AuthContext);
 }

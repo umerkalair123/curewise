@@ -7,6 +7,7 @@ import FormInput from "@/shared/components/forms/FormInput.jsx";
 import { useAuth } from "@/features/auth/context/AuthContext.jsx";
 import { getPublicAuthError } from "@/features/auth/services/authService.js";
 import { validatePassword } from "@/shared/utils/validation.js";
+import SandboxDemoBox from "../components/SandboxDemoBox.jsx";
 import AuthShell from "./AuthShell.jsx";
 
 export default function Signup() {
@@ -14,7 +15,7 @@ export default function Signup() {
   const [form, setForm] = useState({
     fullName: "",
     email: "",
-    city: "",
+    city: "Islamabad",
     password: "",
     confirmPassword: "",
     role: "user",
@@ -320,6 +321,7 @@ export default function Signup() {
           Create Account
         </Button>
       </form>
+      <SandboxDemoBox />
     </AuthShell>
   );
 }
