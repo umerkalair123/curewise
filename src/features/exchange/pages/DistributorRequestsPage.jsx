@@ -20,9 +20,15 @@ import PageHeader from "@/shared/components/ui/PageHeader.jsx";
 import { useToast } from "@/shared/context/ToastContext.jsx";
 import { createNotification } from "@/shared/services/notificationService.js";
 import PostRequestModal from "../components/PostRequestModal.jsx";
+import { receiveStockIntoCatalogue } from "../services/inventoryService.js";
+import { searchSyntheticPakistanMedicines } from "@/features/medicines/data/pakistanSyntheticMedicines.js";
+import { brandKey } from "../domain/formulaMatching.js";
 import SubmitOfferModal from "../components/SubmitOfferModal.jsx";
+import SupplyIntelligencePanel from "../components/SupplyIntelligencePanel.jsx";
+import { getDistributorStockFormulas } from "../data/islamabadDistributorsData.js";
 import {
   closeRequest,
+  markOfferReceived,
   formulasMatch,
   sendMessage,
   subscribeChat,
@@ -31,6 +37,12 @@ import {
   subscribeRequests,
   updateOfferStatus,
 } from "../services/exchangeService.js";
+
+const URGENCY_RANK = { critical: 0, urgent: 1, normal: 2 };
+const URGENCY_BADGE = {
+  critical: "bg-rose-100 text-rose-800",
+  urgent: "bg-amber-100 text-amber-900",
+};
 
 function timeAgo(ts) {
   if (!ts) return "";
@@ -161,9 +173,15 @@ export default function DistributorRequestsPage() {
     [myFormulasInput],
   );
 
+  const catalogueFormulas = useMemo(
+    () => (isDistributor ? getDistributorStockFormulas(userProfile?.uid) : []),
+    [isDistributor, userProfile?.uid],
+  );
+
   const doesRequestMatchMyStock = (req) => {
-    if (!req.genericFormula || stockedFormulasList.length === 0) return false;
-    return stockedFormulasList.some((f) => formulasMatch(req.genericFormula, f));
+    const formulas = [...stockedFormulasList, ...catalogueFormulas];
+    if (!req.genericFormula || formulas.length === 0) return false;
+    return formulas.some((f) => formulasMatch(req.genericFormula, f));
   };
 
   const filteredRequests = useMemo(() => {
@@ -177,7 +195,10 @@ export default function DistributorRequestsPage() {
       const matchesStockFilter =
         !isDistributor || !onlyMyFormulas || doesRequestMatchMyStock(req);
       return matchesQuery && matchesStockFilter;
-    });
+    }).sort(
+      (a, b) =>
+        (URGENCY_RANK[a.urgency] ?? 2) - (URGENCY_RANK[b.urgency] ?? 2),
+    );
   }, [requests, searchQuery, isDistributor, onlyMyFormulas, stockedFormulasList]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSendChat = async (e) => {
@@ -237,6 +258,39 @@ export default function DistributorRequestsPage() {
     }
   };
 
+  const [receivingOfferId, setReceivingOfferId] = useState("");
+
+  // Closes the loop: stock bought from the licensed distributor goes into the
+  // pharmacy's own catalogue, which also resolves patient availability alerts.
+  const handleReceiveOffer = async (offer) => {
+    if (!activeRequest?.id || receivingOfferId) return;
+    setReceivingOfferId(offer.id);
+    try {
+      const name = String(offer.offeredMedicineName || activeRequest.medicineName)
+        .replace(/\s*\([^)]*\)\s*$/, "")
+        .trim();
+      const known = searchSyntheticPakistanMedicines(name, 1)[0];
+      const result = await receiveStockIntoCatalogue(userProfile, {
+        medicineName: name,
+        genericName: known?.genericName || offer.genericFormula || activeRequest.genericFormula,
+        form: known && brandKey(known.name) === brandKey(name) ? known.dosageForm : "",
+        quantity: offer.availableQuantity,
+      });
+      markOfferReceived(activeRequest.id, offer.id);
+      if (activeRequest.status === "open") {
+        await closeRequest(activeRequest.id);
+      }
+      showToast(
+        `Added ${offer.availableQuantity} ${offer.unit || "units"} of ${result.medicineName} to your catalogue (now ${result.quantity}) and closed the request.`,
+        "success",
+      );
+    } catch (err) {
+      showToast(err?.message || "Could not add the stock to your catalogue.", "error");
+    } finally {
+      setReceivingOfferId("");
+    }
+  };
+
   const handleCloseRequest = async (req) => {
     try {
       await closeRequest(req.id);
@@ -291,6 +345,7 @@ export default function DistributorRequestsPage() {
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
                 <input
                   className="app-input pl-10 py-2.5 text-sm"
+                  aria-label="Search requests by generic formula, medicine, or city"
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search by generic formula, medicine, or city..."
                   value={searchQuery}
@@ -304,7 +359,12 @@ export default function DistributorRequestsPage() {
                     <input
                       className="app-input pl-10 py-2.5 text-sm"
                       onChange={(e) => setMyFormulasInput(e.target.value)}
-                      placeholder="My stocked generic formulas (comma-separated, e.g. Paracetamol, Amoxicillin)"
+                      aria-label="Extra stocked generic formulas, comma-separated"
+                      placeholder={
+                        catalogueFormulas.length
+                          ? `Using ${catalogueFormulas.length} formulas from your stock; add more (comma-separated)`
+                          : "My stocked generic formulas (comma-separated, e.g. Paracetamol, Amoxicillin)"
+                      }
                       value={myFormulasInput}
                     />
                   </div>
@@ -329,6 +389,10 @@ export default function DistributorRequestsPage() {
               )}
             </div>
           </div>
+
+          {isDistributor ? (
+            <SupplyIntelligencePanel requests={requests} distributor={userProfile} />
+          ) : null}
 
           {/* Clean 3-Column Layout: Requests | Formula Offers | Request Chat */}
           <div className="app-card overflow-hidden">
@@ -363,7 +427,17 @@ export default function DistributorRequestsPage() {
                       return (
                         <div
                           key={req.id}
+                          role="button"
+                          tabIndex={0}
+                          aria-current={isSelected ? "true" : undefined}
+                          aria-label={`${req.medicineName}, ${req.genericFormula || "formula not given"}, ${req.urgency || "normal"} urgency, ${req.status}`}
                           onClick={() => setActiveRequest(req)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              setActiveRequest(req);
+                            }
+                          }}
                           className={`cursor-pointer rounded-2xl border p-3.5 transition ${
                             isSelected
                               ? "border-brand-500 bg-brand-50/80 shadow-sm"
@@ -374,14 +448,23 @@ export default function DistributorRequestsPage() {
                             <p className="font-extrabold text-sm text-ink">
                               {req.medicineName}
                             </p>
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                                req.status === "open"
-                                  ? "bg-emerald-100 text-emerald-800"
-                                  : "bg-slate-100 text-slate-600"
-                              }`}
-                            >
-                              {req.status === "open" ? "Open" : "Closed"}
+                            <span className="flex shrink-0 items-center gap-1">
+                              {URGENCY_BADGE[req.urgency] ? (
+                                <span
+                                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold capitalize ${URGENCY_BADGE[req.urgency]}`}
+                                >
+                                  {req.urgency}
+                                </span>
+                              ) : null}
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                  req.status === "open"
+                                    ? "bg-emerald-100 text-emerald-800"
+                                    : "bg-slate-100 text-slate-600"
+                                }`}
+                              >
+                                {req.status === "open" ? "Open" : "Closed"}
+                              </span>
                             </span>
                           </div>
 
@@ -408,7 +491,8 @@ export default function DistributorRequestsPage() {
                           </p>
                           <div className="mt-1 flex items-center justify-between text-[11px] text-muted">
                             <span>
-                              {req.city} · {timeAgo(req.createdAt)}
+                              {req.city || "Islamabad"} ·{" "}
+                              {timeAgo(req.createdAt || req.createdAtIso)}
                             </span>
                             {isPharmacy && req.status === "open" && (
                               <button
@@ -548,7 +632,9 @@ export default function DistributorRequestsPage() {
                                 )}
                                 {offer.city && <span>· {offer.city}</span>}
                               </div>
-                              <span>{timeAgo(offer.createdAt)}</span>
+                              <span>
+                                {timeAgo(offer.createdAt || offer.createdAtIso)}
+                              </span>
                             </div>
 
                             {offer.notes && (
@@ -580,6 +666,30 @@ export default function DistributorRequestsPage() {
                                   </Button>
                                 </div>
                               )}
+
+                            {isPharmacy &&
+                              activeRequest.postedBy === userProfile?.uid &&
+                              offer.status === "accepted" &&
+                              (offer.receivedAtIso ? (
+                                <p className="mt-3 flex items-center gap-1.5 border-t border-slate-100 pt-3 text-xs font-bold text-emerald-800">
+                                  <CheckCircle2 className="h-3.5 w-3.5" />
+                                  Received into your catalogue
+                                </p>
+                              ) : (
+                                <div className="mt-3 border-t border-slate-100 pt-3">
+                                  <Button
+                                    icon={CheckCircle2}
+                                    isLoading={receivingOfferId === offer.id}
+                                    onClick={() => handleReceiveOffer(offer)}
+                                  >
+                                    Stock received: add to my catalogue
+                                  </Button>
+                                  <p className="mt-1 text-[11px] text-muted">
+                                    Adds the quantity to your catalogue and
+                                    closes this request.
+                                  </p>
+                                </div>
+                              ))}
                           </div>
                         ))
                       )}

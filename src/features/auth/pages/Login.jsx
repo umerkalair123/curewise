@@ -7,6 +7,7 @@ import FormInput from "@/shared/components/forms/FormInput.jsx";
 import { useAuth } from "@/features/auth/context/AuthContext.jsx";
 import { getPublicAuthError } from "@/features/auth/services/authService.js";
 import { reviewerRoles } from "@/shared/constants/appConstants.js";
+import SandboxDemoBox from "../components/SandboxDemoBox.jsx";
 import AuthShell from "./AuthShell.jsx";
 
 function getRequestedDestination(from) {
@@ -175,6 +176,7 @@ export default function Login() {
           Login
         </Button>
       </form>
+      <SandboxDemoBox />
     </AuthShell>
   );
 }

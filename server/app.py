@@ -10,14 +10,17 @@ from threading import Lock
 import numpy as np
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from PIL import Image, ImageOps, UnidentifiedImageError
+from pydantic import BaseModel, ConfigDict, Field
 
 from server.awareness_routes import router as awareness_router
+from server.insights_routes import router as insights_router
 
 MAX_BYTES = 8 * 1024 * 1024
 Image.MAX_IMAGE_PIXELS = 24_000_000
 
 app = FastAPI(title="CureWise local prescription OCR")
 app.include_router(awareness_router)
+app.include_router(insights_router)
 
 _lock = Lock()
 _detector = None
@@ -205,3 +208,41 @@ def med07_read(file: UploadFile = File(...)):
         {"crop_provider_model": provider_model, "completeness_pass": True}
     )
     return result
+
+
+@app.post("/api/prescriptions/ocr-gemini-read")
+def ocr_gemini_read(file: UploadFile = File(...)):
+    from server.ocr_gemini_pipeline import run_ocr_gemini_pipeline
+
+    image = load_crop_image(file)
+    return run_ocr_gemini_pipeline(image)
+
+
+class OcrFeedback(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    original: str = Field(default="", max_length=160)
+    corrected: str = Field(min_length=2, max_length=160)
+    raw_text: str = Field(default="", max_length=400)
+    crop: str | None = Field(default=None, max_length=600_000)
+
+
+@app.post("/api/prescriptions/feedback", status_code=201)
+def ocr_feedback(body: OcrFeedback):
+    """A reviewer confirmed or corrected a medicine name; keep it as a labeled training sample."""
+    from server.ocr_feedback import feedback_enabled, record_feedback
+
+    if not feedback_enabled():
+        return {"stored": False}
+    try:
+        entry = record_feedback(body.original, body.corrected, body.raw_text, body.crop)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+    return {"stored": True, "changed": entry["changed"], "labeled_crop": bool(entry["image"])}
+
+
+@app.get("/api/prescriptions/feedback/stats")
+def ocr_feedback_stats():
+    from server.ocr_feedback import stats
+
+    return stats()
+

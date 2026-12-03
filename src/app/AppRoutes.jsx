@@ -1,4 +1,4 @@
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import AccessDenied from "@/app/pages/AccessDenied.jsx";
 import NotFound from "@/app/pages/NotFound.jsx";
 import AdminDashboard from "@/features/admin/pages/AdminDashboard.jsx";
@@ -14,7 +14,7 @@ import Login from "@/features/auth/pages/Login.jsx";
 import Signup from "@/features/auth/pages/Signup.jsx";
 import VerifyEmail from "@/features/auth/pages/VerifyEmail.jsx";
 import DistributorRequestsPage from "@/features/exchange/pages/DistributorRequestsPage.jsx";
-import PharmacyExchangePage from "@/features/exchange/pages/PharmacyExchangePage.jsx";
+import PharmacyStockPage from "@/features/exchange/pages/PharmacyStockPage.jsx";
 import SupplierCataloguePage from "@/features/exchange/pages/SupplierCataloguePage.jsx";
 import Home from "@/features/home/pages/Home.jsx";
 import MedicineDetails from "@/features/medicines/pages/MedicineDetails.jsx";
@@ -22,6 +22,7 @@ import MedicineSearch from "@/features/medicines/pages/MedicineSearch.jsx";
 import AIAssistant from "@/features/patient/pages/AIAssistant.jsx";
 import Dashboard from "@/features/patient/pages/Dashboard.jsx";
 import Notifications from "@/features/patient/pages/Notifications.jsx";
+import PharmacyConsultation from "@/features/patient/pages/PharmacyConsultation.jsx";
 import Profile from "@/features/patient/pages/Profile.jsx";
 import UploadPrescription from "@/features/patient/pages/UploadPrescription.jsx";
 import DashboardLayout from "@/shared/components/layout/DashboardLayout.jsx";
@@ -89,9 +90,16 @@ export default function AppRoutes() {
                     <Route path="/medicine/:id" element={<MedicineDetails />} />
                     <Route path="/upload-prescription" element={<UploadPrescription />} />
                     <Route path="/ai-assistant" element={<AIAssistant />} />
-                    <Route path="/exchange" element={<PharmacyExchangePage />} />
-                    <Route path="/distributor-requests" element={<DistributorRequestsPage />} />
-                    <Route path="/catalogue" element={<SupplierCataloguePage />} />
+                    <Route path="/pharmacy-consultation" element={<PharmacyConsultation />} />
+                    <Route element={<ProtectedRoute allowedRoles={["pharmacy", "admin"]} />}>
+                        <Route path="/pharmacy-stock" element={<PharmacyStockPage />} />
+                        {/* Pharmacy-to-pharmacy exchange was removed; keep old links working. */}
+                        <Route path="/exchange" element={<RedirectToStock />} />
+                    </Route>
+                    <Route element={<ProtectedRoute allowedRoles={["pharmacy", "distributor", "admin"]} />}>
+                        <Route path="/distributor-requests" element={<DistributorRequestsPage />} />
+                        <Route path="/catalogue" element={<SupplierCataloguePage />} />
+                    </Route>
                     <Route path="/notifications" element={<Notifications />} />
                     <Route path="/profile" element={<Profile />} />
                 </Route>
@@ -113,4 +121,9 @@ export default function AppRoutes() {
             <Route path="*" element={<NotFound />} />
         </Routes>
     );
+}
+
+function RedirectToStock() {
+    const { search } = useLocation();
+    return <Navigate replace to={`/pharmacy-stock${search}`} />;
 }

@@ -15,7 +15,7 @@ export default function Sidebar({
   sectionTitle,
 }) {
   return (
-    <aside className="hidden min-h-screen w-80 shrink-0 border-r border-slate-200 bg-white/80 lg:flex lg:flex-col">
+    <aside className="hidden w-80 shrink-0 border-r border-slate-200 bg-white/80 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:overflow-y-auto">
       <div className="border-b border-slate-200 px-7 py-6">
         <Logo to={homePath} />
       </div>

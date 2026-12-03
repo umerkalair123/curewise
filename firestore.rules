@@ -243,8 +243,46 @@ service cloud.firestore {
         ) || validAdminAccountUpdate(userId);
       allow delete: if false;
 
+      // Pharmacy-to-pharmacy branch links were removed (stock may only move
+      // through DSL-licensed distributors).
       match /branches/{branchId} {
-        allow read, write: if isOwner(userId) || isAdmin();
+        allow read, write: if false;
+      }
+
+      // Client-encrypted (AES-256-GCM + SHA-256) personal medicine history:
+      // strictly owner-only for general users; never accessible to pharmacies, distributors, or admins.
+      match /medicineHistory/{recordId} {
+        allow read, delete: if isOwner(userId) && hasRole(["user"]);
+        allow create, update: if isOwner(userId)
+          && hasRole(["user"])
+          && request.resource.data.ciphertext is string
+          && request.resource.data.iv is string
+          && request.resource.data.salt is string
+          && request.resource.data.sha256Hash is string;
+      }
+
+      // Client-encrypted prescription scans (medicines read + follow-up actions) and
+      // medicine search history: owner-only, same guarantees as medicineHistory.
+      match /prescriptionHistory/{recordId} {
+        allow read, delete: if isOwner(userId) && hasRole(["user"]);
+        allow create, update: if isOwner(userId)
+          && hasRole(["user"])
+          && request.resource.data.ciphertext is string
+          && request.resource.data.ciphertext.size() < 900000
+          && request.resource.data.iv is string
+          && request.resource.data.salt is string
+          && request.resource.data.sha256Hash is string;
+      }
+
+      match /searchHistory/{recordId} {
+        allow read, delete: if isOwner(userId) && hasRole(["user"]);
+        allow create, update: if isOwner(userId)
+          && hasRole(["user"])
+          && request.resource.data.ciphertext is string
+          && request.resource.data.ciphertext.size() < 20000
+          && request.resource.data.iv is string
+          && request.resource.data.salt is string
+          && request.resource.data.sha256Hash is string;
       }
     }
 
@@ -276,35 +314,9 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Retired: patient-to-patient medicine offers/sales are not permitted.
     match /exchangeListings/{listingId} {
-      allow read: if isActiveUser()
-        && (
-          resource.data.status in ["active", "available", "reserved"]
-          || resource.data.ownerId == request.auth.uid
-          || isReviewer()
-        );
-      allow create: if isActiveUser()
-        && request.resource.data.ownerId == request.auth.uid
-        && request.resource.data.status == "active"
-        && validMarketplaceDocument();
-      allow update: if isActiveUser()
-        && resource.data.ownerId == request.auth.uid
-        && request.resource.data.ownerId == resource.data.ownerId
-        && request.resource.data.createdAt == resource.data.createdAt
-        && (
-          !resource.data.keys().hasAny(["postCategory"])
-          || request.resource.data.postCategory == resource.data.postCategory
-        )
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          "postCategory", "itemName", "normalizedItemName",
-          "equipmentCategory", "quantity", "expiryDate", "neededByDate",
-          "condition", "offerType", "price", "rentPrice", "rentPeriod",
-          "location", "normalizedLocation", "note", "imageUrl", "imagePath",
-          "status", "updatedAt"
-        ])
-        && validMarketplaceDocument();
-      allow delete: if isActiveUser()
-        && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow read, write: if false;
     }
 
     match /notifications/{notificationId} {
@@ -399,9 +411,13 @@ service cloud.firestore {
       allow create: if isPharmacy()
         && request.resource.data.keys().hasOnly([
           "medicineName", "genericFormula", "normalizedFormula",
-          "quantity", "unit", "notes", "postedBy",
+          "quantity", "unit", "notes", "urgency", "postedBy",
           "pharmacyName", "city", "status", "createdAt"
         ])
+        && (
+          !request.resource.data.keys().hasAny(["urgency"])
+          || request.resource.data.urgency in ["normal", "urgent", "critical"]
+        )
         && request.resource.data.postedBy == request.auth.uid
         && request.resource.data.medicineName is string
         && request.resource.data.medicineName.size() > 0
@@ -468,38 +484,54 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // Pharmacy-to-pharmacy shared catalogue inventory
+    // Pharmacy profile catalogue inventory (readable by active users & pharmacies for nearby stock & consultation; never distributors)
     match /pharmacyInventories/{itemId} {
-      allow read: if isPharmacy();
+      allow read: if hasRole(["user", "pharmacy", "admin"]);
       allow create, update: if isPharmacy()
         && (request.auth.uid == request.resource.data.pharmacyId || isAdmin());
       allow delete: if isPharmacy()
         && (request.auth.uid == resource.data.pharmacyId || isAdmin());
     }
 
-    // Targeted Pharmacy-to-Pharmacy & Branch-to-Branch Shared Catalogues
-    match /sharedCatalogues/{catalogueId} {
-      allow read: if isPharmacy() && (
-        request.auth.uid == resource.data.senderId ||
-        request.auth.uid == resource.data.recipientId ||
-        isAdmin()
-      );
-      allow create: if isPharmacy() && (
-        request.auth.uid == request.resource.data.senderId ||
-        isAdmin()
-      );
-      allow update, delete: if isPharmacy() && (
-        request.auth.uid == resource.data.senderId ||
-        isAdmin()
-      );
+    // 1-to-1 Patient <-> Pharmacy Consultations (Distributors strictly excluded)
+    match /pharmacyConsultations/{consultationId} {
+      allow read: if hasRole(["user", "pharmacy", "admin"])
+        && (
+          resource.data.userId == request.auth.uid
+          || resource.data.pharmacyId == request.auth.uid
+          || isAdmin()
+        );
+      allow create: if hasRole(["user", "pharmacy"])
+        && (
+          request.resource.data.userId == request.auth.uid
+          || request.resource.data.pharmacyId == request.auth.uid
+        )
+        && request.resource.data.userId is string
+        && request.resource.data.pharmacyId is string;
+      allow update: if hasRole(["user", "pharmacy"])
+        && (
+          resource.data.userId == request.auth.uid
+          || resource.data.pharmacyId == request.auth.uid
+        );
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow read, create: if hasRole(["user", "pharmacy"])
+          && (
+            get(/databases/$(database)/documents/pharmacyConsultations/$(consultationId)).data.userId == request.auth.uid
+            || get(/databases/$(database)/documents/pharmacyConsultations/$(consultationId)).data.pharmacyId == request.auth.uid
+          );
+        allow update, delete: if false;
+      }
     }
 
-    // Direct 1-to-1 Branch-to-Branch Chat between Verified Pharmacies
+    // Retired: pharmacy-to-pharmacy catalogue sharing and direct stock chats.
+    // Retail pharmacies may not sell or transfer stock to each other.
+    match /sharedCatalogues/{catalogueId} {
+      allow read, write: if false;
+    }
     match /pharmacyDirectChats/{convId}/messages/{messageId} {
-      allow read, create: if isPharmacy() && (
-        request.auth.uid in convId.split("_") || isAdmin()
-      );
-      allow update, delete: if false;
+      allow read, write: if false;
     }
 
     match /{document=**} {

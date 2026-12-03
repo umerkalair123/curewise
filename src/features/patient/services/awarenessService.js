@@ -69,3 +69,29 @@ export async function discardMedicineConversation(id) {
       { method: "DELETE" },
     );
 }
+
+export async function explainMedicineWithAI(question, medicine, signal) {
+  let response;
+  try {
+    response = await fetch(`${base}/api/assistant/explain`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question, medicine: medicine || null }),
+      signal,
+    });
+  } catch (error) {
+    if (error.name === "AbortError") throw error;
+    throw new Error(
+      "Cannot reach the CureWise AI backend. Keep npm run ocr running on port 8000.",
+    );
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(
+      typeof data?.detail === "string"
+        ? data.detail
+        : "The assistant could not process this medicine question.",
+    );
+  }
+  return data;
+}

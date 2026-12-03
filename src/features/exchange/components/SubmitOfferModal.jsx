@@ -9,6 +9,7 @@ import {
   sendMessage,
   submitDistributorOffer,
 } from "../services/exchangeService.js";
+import { getDistributorCatalogue } from "../data/islamabadDistributorsData.js";
 
 export default function SubmitOfferModal({ isOpen, onClose, request, distributor }) {
   const { showToast } = useToast();
@@ -38,6 +39,28 @@ export default function SubmitOfferModal({ isOpen, onClose, request, distributor
   }, [request, isOpen]);
 
   if (!isOpen || !request) return null;
+
+  // Lines from this distributor's own stock with the requested formula.
+  const matchingStock = request.genericFormula
+    ? getDistributorCatalogue(distributor?.uid).filter(
+        (line) =>
+          line.stockUnits > 0 && formulasMatch(request.genericFormula, line.formula),
+      )
+    : [];
+
+  const fillFromStock = (lineId) => {
+    const line = matchingStock.find((item) => item.id === lineId);
+    if (!line) return;
+    const requested = Number.parseInt(request.quantity, 10) || line.stockUnits;
+    setError("");
+    setForm((prev) => ({
+      ...prev,
+      offeredMedicineName: `${line.medicineName} (${line.manufacturerName})`,
+      genericFormula: line.formula,
+      availableQuantity: String(Math.min(line.stockUnits, requested)),
+      pricePerUnit: String(line.wholesalePrice),
+    }));
+  };
 
   const update = (field, value) => {
     setError("");
@@ -109,10 +132,15 @@ export default function SubmitOfferModal({ isOpen, onClose, request, distributor
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="app-card w-full max-w-lg p-6">
+      <div
+        className="app-card max-h-[92vh] w-full max-w-lg overflow-y-auto p-6"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="submit-offer-title"
+      >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-xl font-extrabold text-ink">
+            <h2 id="submit-offer-title" className="text-xl font-extrabold text-ink">
               Send Generic-Formula Offer
             </h2>
             <p className="mt-1 text-xs text-muted">
@@ -123,7 +151,8 @@ export default function SubmitOfferModal({ isOpen, onClose, request, distributor
           <button
             onClick={onClose}
             type="button"
-            className="text-muted hover:text-ink"
+            aria-label="Close offer form"
+            className="rounded-full p-1 text-muted hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-600"
           >
             <X className="h-5 w-5" />
           </button>
@@ -151,6 +180,27 @@ export default function SubmitOfferModal({ isOpen, onClose, request, distributor
         )}
 
         <form className="mt-5 grid gap-4" onSubmit={handleSubmit}>
+          {matchingStock.length ? (
+            <label className="grid gap-2 text-sm font-bold text-slate-700">
+              Quick-fill from my stock ({matchingStock.length} matching)
+              <select
+                className="app-input"
+                defaultValue=""
+                onChange={(e) => fillFromStock(e.target.value)}
+              >
+                <option value="" disabled>
+                  Choose a product you stock with this formula…
+                </option>
+                {matchingStock.map((line) => (
+                  <option key={line.id} value={line.id}>
+                    {line.medicineName} · {line.stockUnits} in stock · PKR {line.wholesalePrice}
+                    {line.controlled ? " · controlled" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+
           <FormInput
             id="offered-medicine-name"
             label="Offered medicine / brand name"

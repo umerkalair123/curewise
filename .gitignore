@@ -24,3 +24,5 @@ server/.venv/
 server/models/
 server/__pycache__/
 **/__pycache__/
+
+server/training_data/

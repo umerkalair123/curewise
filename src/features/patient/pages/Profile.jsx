@@ -9,6 +9,9 @@ import PageHeader from "@/shared/components/ui/PageHeader.jsx";
 import { useAuth } from "@/features/auth/context/AuthContext.jsx";
 import { getPublicAuthError } from "@/features/auth/services/authService.js";
 import { useToast } from "@/shared/context/ToastContext.jsx";
+import EncryptedMedicineHistoryPanel from "../components/EncryptedMedicineHistoryPanel.jsx";
+import PharmacyProfileCatalogueManager from "../components/PharmacyProfileCatalogueManager.jsx";
+import PrescriptionHistoryPanel from "../components/PrescriptionHistoryPanel.jsx";
 
 export default function Profile() {
   const { userProfile, currentUser, logout, saveUserProfile } = useAuth();
@@ -122,11 +125,32 @@ export default function Profile() {
           <div className="mt-8 grid gap-5 md:grid-cols-2">
             <InfoBlock label="Full name" value={name} />
             <InfoBlock label="Email" value={email} />
-            <InfoBlock label="Account type" value="User" />
+            <InfoBlock
+              label="Account type"
+              value={
+                userProfile?.role === "pharmacy"
+                  ? "Pharmacy"
+                  : userProfile?.role === "distributor"
+                    ? "Distributor"
+                    : "User"
+              }
+            />
             <InfoBlock label="City" value={userProfile?.city || "Not set"} />
           </div>
         </section>
       </div>
+      {(userProfile?.role || "user") === "user" && (
+        <>
+          <EncryptedMedicineHistoryPanel currentUser={currentUser} />
+          <PrescriptionHistoryPanel className="mt-6" currentUser={currentUser} />
+        </>
+      )}
+      {userProfile?.role === "pharmacy" && (
+        <PharmacyProfileCatalogueManager
+          currentUser={currentUser}
+          userProfile={userProfile}
+        />
+      )}
       <Modal
         badge="Account details"
         isOpen={isEditing}
@@ -155,7 +179,7 @@ export default function Profile() {
             label="City"
             maxLength={80}
             onChange={(event) => updateField("city", event.target.value)}
-            placeholder="e.g. Lahore"
+            placeholder="e.g. Islamabad (F-10, G-9, Blue Area)"
             value={form.city}
           />
           <FormInput

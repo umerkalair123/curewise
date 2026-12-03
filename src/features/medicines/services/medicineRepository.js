@@ -22,11 +22,26 @@ import {
   medicinesCollection,
   requireMedicineFirestore,
 } from "./medicineFirestore.js";
+import {
+  getSyntheticPakistanMedicineById,
+  PAKISTAN_SYNTHETIC_MEDICINES,
+  searchSyntheticPakistanMedicines,
+} from "../data/pakistanSyntheticMedicines.js";
 
 const defaultSearchLimit = 20;
 const defaultSuggestionLimit = 10;
 const defaultPageLimit = 20;
 const maximumPageLimit = 40;
+
+export function isSyntheticPakistanDbMode() {
+  if (import.meta.env.MODE === "test") {
+    return false;
+  }
+  const flag = String(
+    import.meta.env.VITE_USE_SYNTHETIC_PAKISTAN_DB ?? "true",
+  ).toLowerCase();
+  return flag !== "false";
+}
 
 export function shouldShowSyntheticMedicines() {
   return (
@@ -188,12 +203,25 @@ export async function searchMedicinesPage(
   if (!variants.length) {
     return { medicines: [], cursor: null, hasMore: false };
   }
-  requireMedicineFirestore();
-  const normalizedQuery = variants[0];
   const pageLimit = Math.min(
     Math.max(Number(resultLimit) || defaultPageLimit, 1),
     maximumPageLimit,
   );
+
+  if (isSyntheticPakistanDbMode()) {
+    const startIdx = typeof cursor === "number" ? cursor : 0;
+    const allMatches = searchSyntheticPakistanMedicines(queryText, 100);
+    const slice = allMatches.slice(startIdx, startIdx + pageLimit);
+    const nextIdx = startIdx + slice.length;
+    return {
+      medicines: slice,
+      cursor: nextIdx < allMatches.length ? nextIdx : null,
+      hasMore: nextIdx < allMatches.length,
+    };
+  }
+
+  requireMedicineFirestore();
+  const normalizedQuery = variants[0];
   const constraints = [
     where("isActive", "==", true),
     where("searchTokens", "array-contains", normalizedQuery),
@@ -252,6 +280,13 @@ export async function getMedicineById(id) {
   if (!id) {
     return null;
   }
+  const syntheticHit = getSyntheticPakistanMedicineById(id);
+  if (syntheticHit) {
+    return syntheticHit;
+  }
+  if (isSyntheticPakistanDbMode()) {
+    return null;
+  }
   requireMedicineFirestore();
   const snapshot = await getDoc(doc(db, "medicines", id));
   if (!snapshot.exists()) return null;
@@ -263,6 +298,11 @@ async function getMedicinesByNormalizedField(field, value, resultLimit = 20) {
   const normalized = normalizeMedicineName(value);
   if (!normalized) return [];
   const safeLimit = Math.min(Math.max(Number(resultLimit) || 20, 1), 40);
+  if (isSyntheticPakistanDbMode()) {
+    return PAKISTAN_SYNTHETIC_MEDICINES.filter(
+      (m) => m[field] === normalized || m[field]?.includes(normalized),
+    ).slice(0, safeLimit);
+  }
   const snapshot = await getDocs(
     query(
       medicinesCollection(),

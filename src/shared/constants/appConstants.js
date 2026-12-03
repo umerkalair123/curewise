@@ -1,10 +1,10 @@
 import {
-    ArrowLeftRight,
     Bell,
     Bot,
     FileSearch,
     Gauge,
     LayoutDashboard,
+    MessageSquare,
     PackageSearch,
     Pill,
     Search,
@@ -25,7 +25,12 @@ export const patientNavigation = [
         icon: FileSearch,
     },
     { label: "AI Assistant", path: "/ai-assistant", icon: Bot },
-    { label: "Pharmacy Exchange", path: "/exchange", icon: ArrowLeftRight },
+    {
+        label: "Patient Consultations",
+        path: "/pharmacy-consultation",
+        icon: MessageSquare,
+    },
+    { label: "Stock & Shortages", path: "/pharmacy-stock", icon: PackageSearch },
     {
         label: "Distributor Requests",
         path: "/distributor-requests",
@@ -55,7 +60,7 @@ export function getWorkspaceNavigation(role) {
         return patientNavigation;
     }
 
-    // General user — clean awareness workspace without B2B clutter
+    // General user — medicine search, OCR + Gemini, AI Assistant, Pharmacy Consultation & Encrypted Profile (strictly no Distributor access)
     return [
         { label: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
         { label: "Search Medicine", path: "/search-medicine", icon: Search },
@@ -65,6 +70,11 @@ export function getWorkspaceNavigation(role) {
             icon: FileSearch,
         },
         { label: "AI Assistant", path: "/ai-assistant", icon: Bot },
+        {
+            label: "Pharmacy Consultation",
+            path: "/pharmacy-consultation",
+            icon: Store,
+        },
         { label: "Notifications", path: "/notifications", icon: Bell },
         { label: "Profile", path: "/profile", icon: User },
     ];

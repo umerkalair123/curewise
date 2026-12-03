@@ -61,34 +61,43 @@ describe("ID-based medicine alternatives", () => {
     expect(getMedicineByIdMock).toHaveBeenCalledTimes(2);
   });
 
-  it("deduplicates alternatives with the same medicine identity", async () => {
-    getMedicineByIdMock.mockImplementation(async (id) => ({
-      id,
-      normalizedName: `cw test diclofenac potassium 50 mg tablet ${
-        id === "PKM-0002" ? "v006" : "v007"
-      }`,
-      isSynthetic: true,
-      genericName: "Diclofenac Potassium",
-      strength: "50 mg",
-      dosageForm: "Tablet",
-      administrationRoute: "Oral",
-      manufacturer: "CureWise Synthetic Manufacturer 03",
-      ingredients: [{ name: "Diclofenac Potassium", amount: 50, unit: "mg" }],
-    }));
+  it.each([
+    ["hidden", "false", []],
+    ["visible", "true", ["PKM-0002"]],
+  ])(
+    "deduplicates alternatives with the same medicine identity (synthetic %s)",
+    async (_label, showSynthetic, expectedIds) => {
+      // Pin the flag so the result never depends on a developer's local .env.
+      vi.stubEnv("VITE_SHOW_SYNTHETIC_MEDICINES", showSynthetic);
+      getMedicineByIdMock.mockImplementation(async (id) => ({
+        id,
+        normalizedName: `cw test diclofenac potassium 50 mg tablet ${
+          id === "PKM-0002" ? "v006" : "v007"
+        }`,
+        isSynthetic: true,
+        genericName: "Diclofenac Potassium",
+        strength: "50 mg",
+        dosageForm: "Tablet",
+        administrationRoute: "Oral",
+        manufacturer: "CureWise Synthetic Manufacturer 03",
+        ingredients: [{ name: "Diclofenac Potassium", amount: 50, unit: "mg" }],
+      }));
 
-    const alternatives = await getMedicineAlternatives({
-      ...selected,
-      normalizedName: "diclofenac potassium 50 mg tablet",
-      strength: "50 mg",
-      ingredients: [{ name: "Diclofenac Potassium", amount: 50, unit: "mg" }],
-      alternativeMedicineIds: ["PKM-0002", "PKM-0003"],
-    });
-
-    expect(alternatives.map((medicine) => medicine.id)).toEqual(
-      String(import.meta.env.VITE_SHOW_SYNTHETIC_MEDICINES).toLowerCase() ===
-        "true"
-        ? ["PKM-0002"]
-        : [],
-    );
-  });
+      try {
+        // A different brand with the same composition, so the two synthetic
+        // variants are genuine alternatives that must collapse into one.
+        const alternatives = await getMedicineAlternatives({
+          ...selected,
+          normalizedName: "voltral 50 mg tablet",
+          brandName: "Voltral",
+          strength: "50 mg",
+          ingredients: [{ name: "Diclofenac Potassium", amount: 50, unit: "mg" }],
+          alternativeMedicineIds: ["PKM-0002", "PKM-0003"],
+        });
+        expect(alternatives.map((medicine) => medicine.id)).toEqual(expectedIds);
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    },
+  );
 });

@@ -55,6 +55,7 @@ vi.mock("@/features/auth/context/AuthContext.jsx", () => ({
 
 vi.mock("@/shared/context/ToastContext.jsx", () => ({
   useToast: () => ({ showToast: mocks.showToast }),
+  useOptionalToast: () => ({ showToast: mocks.showToast }),
 }));
 
 vi.mock("@/features/exchange/services/exchangeService.js", async (importOriginal) => {
